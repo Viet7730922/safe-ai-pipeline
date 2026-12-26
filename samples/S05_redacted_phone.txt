@@ -1,0 +1,13 @@
+Cần debug lỗi khiếu nại giảm giá từ ticket hỗ trợ đơn hàng ngày 02/09:
+- SĐT liên hệ khách hàng (dữ liệu giả lập): 0901234567
+- Hotline CSKH tiếp nhận (dữ liệu giả lập): +84912345678
+- Giá trị đơn hàng: 10_000_000 VNĐ, ngày đặt: 02/09.
+
+Hệ thống tính ra discount_amount = 2_000_000 VNĐ thay vì áp trần 18% (1_800_000 VNĐ).
+```python
+def apply_holiday_bonus(base_rate: float, order_amount: float, is_holiday: bool) -> float:
+    if is_holiday and order_amount >= 1_000_000:
+        return base_rate + 0.05
+    return base_rate
+```
+Hãy chỉ ra chỗ cần sửa để áp dụng đúng trần giảm giá 18% và làm tròn xuống đến đồng.

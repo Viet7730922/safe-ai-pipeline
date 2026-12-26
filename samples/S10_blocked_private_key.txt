@@ -1,0 +1,13 @@
+Nhờ review hàm ký số voucher giảm giá (áp dụng mức trần 18% cho đơn ngày lễ 01/01, 30/04, 01/05, 02/09) bên dưới:
+
+```python
+SIGNING_KEY_PEM = """-----BEGIN PRIVATE KEY-----
+MOCK_PRIVATE_KEY_DATA_ONLY_NOT_A_REAL_SECRET_1234567890
+-----END PRIVATE KEY-----"""
+
+def sign_discount_voucher(order_id: str, discount_amount: int) -> str:
+    payload = f"{order_id}:{discount_amount}"
+    return f"signed({payload})"
+```
+
+Kiểm tra giúp xem cách tạo chữ ký cho voucher chiết khấu có đảm bảo tính toàn vẹn dữ liệu không.

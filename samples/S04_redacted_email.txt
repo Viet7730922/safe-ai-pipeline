@@ -1,0 +1,29 @@
+Nhờ review giúp đoạn hàm tính discount cho đơn hàng ngày lễ dưới đây.
+Tác giả chỉnh sửa gần nhất: dev.mock@example.com
+Người phụ trách kiểm thử QA: qa.mock@example.org
+
+```python
+import math
+
+HOLIDAYS = {"01/01", "30/04", "01/05", "02/09"}
+
+def calculate_discount(order_amount: float, order_date: str) -> dict:
+    if order_amount < 0:
+        raise ValueError("Giá trị đơn hàng không hợp lệ")
+    if order_amount < 1_000_000:
+        rate = 0.0
+    elif order_amount < 5_000_000:
+        rate = 0.05
+    elif order_amount < 10_000_000:
+        rate = 0.10
+    else:
+        rate = 0.15
+
+    if order_amount >= 1_000_000 and order_date in HOLIDAYS:
+        rate = min(rate + 0.05, 0.18)
+
+    discount = math.floor(order_amount * rate)
+    return {"discount_rate": rate, "discount_amount": discount, "final_amount": order_amount - discount}
+```
+
+Kiểm tra giúp xem xử lý biên tại mốc 1_000_000 và 5_000_000 đã chính xác chưa.

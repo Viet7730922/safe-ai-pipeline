@@ -1,0 +1,27 @@
+Nhờ review đoạn handler tính chiết khấu kèm log sự cố từ môi trường staging (100% dữ liệu giả lập):
+- Email báo lỗi: billing.mock@example.com
+- Số điện thoại trực kỹ thuật: 0909876543
+- Địa chỉ IP máy chủ staging: 203.0.113.42
+
+```python
+import math
+
+def compute_order_discount(order_amount: float, order_date: str) -> int:
+    holidays = {"01/01", "30/04", "01/05", "02/09"}
+    if order_amount < 0:
+        raise ValueError("Invalid negative order amount")
+    if order_amount >= 10_000_000:
+        rate = 0.15
+    elif order_amount >= 5_000_000:
+        rate = 0.10
+    elif order_amount >= 1_000_000:
+        rate = 0.05
+    else:
+        rate = 0.0
+
+    if order_amount >= 1_000_000 and order_date in holidays:
+        rate = min(rate + 0.05, 0.18)
+
+    return math.floor(order_amount * rate)
+```
+Hãy đánh giá tính đúng đắn và đề xuất cách cấu trúc hàm cho dễ kiểm thử hơn.
