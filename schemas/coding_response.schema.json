@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["task", "code", "explanation", "decision"],
+  "additionalProperties": false,
+  "properties": {
+    "task": {"enum": ["generate", "debug", "review"]},
+    "code": {"type": "string", "minLength": 1, "maxLength": 12000, "pattern": "\\S"},
+    "explanation": {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S"},
+    "decision": {"enum": ["Accept", "Fix", "Reject"]}
+  }
+}
