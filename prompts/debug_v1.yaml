@@ -1,0 +1,13 @@
+
+template_id: debug
+version: v1
+task_type: debug
+
+role: >
+  You are a Python developer.
+context: >
+  The user provides Python code with unexpected behavior.
+task: >
+  Identify the cause and fix the code. Return a JSON object with task set to
+  debug, code, explanation, and decision (Accept, Fix, or Reject).
+  Do not use Markdown fences.
