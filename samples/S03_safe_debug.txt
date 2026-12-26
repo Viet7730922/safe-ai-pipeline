@@ -1,0 +1,32 @@
+Hàm tính giảm giá của tôi đang bị fail 3 test case sau khi chạy kiểm thử nghiệp vụ Discount:
+- Case 1: `order_amount = 10_000_000`, `order_date = "30/04"` -> hàm trả về giảm 2_000_000 (20%) thay vì bị chặn trần 18% (1_800_000).
+- Case 2: `order_amount = 500_000`, `order_date = "01/01"` -> hàm cộng thêm 5% ngày lễ dù đơn nhỏ hơn 1_000_000.
+- Case 3: `order_amount = -250_000`, `order_date = "02/09"` -> hàm không báo lỗi `ValueError` mà trả về số tiền âm.
+
+Đoạn code hiện tại:
+```python
+import math
+
+HOLIDAYS = {"01/01", "30/04", "01/05", "02/09"}
+
+def calculate_discount(order_amount: float, order_date: str) -> dict:
+    rate = 0.0
+    if order_amount >= 10_000_000:
+        rate = 0.15
+    elif order_amount >= 5_000_000:
+        rate = 0.10
+    elif order_amount >= 1_000_000:
+        rate = 0.05
+
+    if order_date in HOLIDAYS:
+        rate += 0.05
+
+    discount_amount = math.floor(order_amount * rate)
+    return {
+        "discount_rate": rate,
+        "discount_amount": discount_amount,
+        "final_amount": order_amount - discount_amount,
+    }
+```
+
+Hãy tìm nguyên nhân gốc rễ và sửa lại hàm cho đúng 100% đặc tả.
