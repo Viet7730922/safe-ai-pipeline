@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import Callable, Optional
 
 from dotenv import load_dotenv
@@ -11,57 +12,19 @@ from src.contracts import (
     PipelineRequest,
     PromptResult,
     QAResult,
-    RedactedItem,
     RedactResult,
     ValidationResult,
 )
+from src.guard.input_guard import check_input
+from src.redact.classifier_redactor import classify_and_redact
 
 load_dotenv()
 
 
 # =========================================================
-# CÁC HÀM STUB GIẢ LẬP (Để TV4 test độc lập chiều Ngày 1)
-# Khi Gia / Trí / Nam merge PR, sẽ thay bằng import thật
+# CÁC HÀM STUB GIẢ LẬP CHO BƯỚC 3–7 (Chờ Trí / Nam merge PR)
+# Bước 1 & 2 đã nối trực tiếp với module thật của Gia (TV1)
 # =========================================================
-def _stub_guard(raw_text: str, max_tokens: int) -> GuardResult:
-    token_est = len(raw_text.split())
-    return GuardResult(
-        passed=token_est <= max_tokens and len(raw_text.strip()) > 0,
-        token_count=token_est,
-        max_tokens=max_tokens,
-        reason="" if token_est <= max_tokens else "Exceeds max tokens",
-    )
-
-
-def _stub_redact(sample_id: str, raw_text: str) -> RedactResult:
-    lowered = raw_text.lower()
-    if "confidential" in lowered or "prod_db_password" in lowered:
-        return RedactResult(
-            sample_id=sample_id,
-            classification="blocked",
-            clean_text="",
-            should_stop=True,
-            redacted_items=[],
-            reason="Detected blocked confidential secret",
-        )
-    if "sk-mock-" in lowered:
-        return RedactResult(
-            sample_id=sample_id,
-            classification="redacted",
-            clean_text=raw_text.replace("sk-mock-123456", "[REDACTED_API_KEY]"),
-            should_stop=False,
-            redacted_items=[RedactedItem("api_key", "[REDACTED_API_KEY]", 1)],
-            reason="Redacted mock API key",
-        )
-    return RedactResult(
-        sample_id=sample_id,
-        classification="safe",
-        clean_text=raw_text,
-        should_stop=False,
-        reason="No sensitive data detected",
-    )
-
-
 def _stub_build_prompt(task_type: str, clean_text: str, version: str) -> PromptResult:
     return PromptResult(
         template_id=f"{task_type}_{version}",
@@ -122,14 +85,15 @@ def _stub_qa_gate(parsed_data: dict, task_type: str) -> QAResult:
 class SafeAIPipeline:
     def __init__(
         self,
-        guard_fn: Callable = _stub_guard,
-        redact_fn: Callable = _stub_redact,
+        guard_fn: Callable = check_input,
+        redact_fn: Callable = classify_and_redact,
         prompt_fn: Callable = _stub_build_prompt,
         runner_fn: Callable = _stub_run_model,
         validator_fn: Callable = _stub_validate_json,
         qa_fn: Callable = _stub_qa_gate,
         max_input_tokens: Optional[int] = None,
         max_json_retries: Optional[int] = None,
+        log_path: Optional[Path] = None,
     ):
         self.guard_fn = guard_fn
         self.redact_fn = redact_fn
@@ -137,8 +101,17 @@ class SafeAIPipeline:
         self.runner_fn = runner_fn
         self.validator_fn = validator_fn
         self.qa_fn = qa_fn
-        self.max_input_tokens = max_input_tokens or int(os.getenv("MAX_INPUT_TOKENS", "4000"))
-        self.max_json_retries = max_json_retries if max_json_retries is not None else int(os.getenv("MAX_JSON_RETRIES", "2"))
+        self.max_input_tokens = (
+            max_input_tokens
+            if max_input_tokens is not None
+            else int(os.getenv("MAX_INPUT_TOKENS", "4000"))
+        )
+        self.max_json_retries = (
+            max_json_retries
+            if max_json_retries is not None
+            else int(os.getenv("MAX_JSON_RETRIES", "2"))
+        )
+        self.log_path = log_path
 
     def execute(self, request: PipelineRequest) -> list[AuditRecord]:
         records: list[AuditRecord] = []
@@ -159,11 +132,19 @@ class SafeAIPipeline:
                 final_decision="Reject",
                 purpose=f"Stopped at Step 1 (Input Guard): {guard_res.reason}",
             )
-            append_audit_log(rec)
+            append_audit_log(rec, log_path=self.log_path)
             return [rec]
 
         # --- BƯỚC 2: Classify & Redact ---
-        redact_res: RedactResult = self.redact_fn(request.sample_id, request.raw_input)
+        if self.redact_fn is classify_and_redact:
+            redact_res: RedactResult = classify_and_redact(
+                request.sample_id,
+                request.raw_input,
+                guard_result=guard_res,
+            )
+        else:
+            redact_res = self.redact_fn(request.sample_id, request.raw_input)
+
         if redact_res.should_stop or redact_res.classification == "blocked":
             # Dừng pipeline ngay lập tức, KHÔNG gọi Prompt Builder hay LLM
             rec = create_audit_record(
@@ -179,7 +160,7 @@ class SafeAIPipeline:
                 final_decision="Reject",
                 purpose=f"Stopped at Step 2 (Blocked): {redact_res.reason}",
             )
-            append_audit_log(rec)
+            append_audit_log(rec, log_path=self.log_path)
             return [rec]
 
         # --- BƯỚC 3 & 4: Prompt Builder & Library ---
@@ -230,7 +211,7 @@ class SafeAIPipeline:
                 qa=qa_res,
                 final_decision=final_decision,
             )
-            append_audit_log(rec)
+            append_audit_log(rec, log_path=self.log_path)
             records.append(rec)
 
         return records
@@ -241,8 +222,8 @@ if __name__ == "__main__":
     pipeline = SafeAIPipeline()
     demo_cases = [
         PipelineRequest("S01", "generate", "Viết hàm tính giảm giá theo bậc đơn hàng."),
-        PipelineRequest("S02", "debug", "Fix lỗi gọi API với key sk-mock-123456 giúp tôi."),
-        PipelineRequest("S03", "review", "Đây là PROD_DB_PASSWORD confidential, hãy review."),
+        PipelineRequest("S04", "debug", "Fix lỗi gửi email xác nhận tới user@example.com từ IP 192.0.2.10."),
+        PipelineRequest("S08", "review", "Fix lỗi gọi API với key sk-mock-123456 giúp tôi."),
     ]
     for case in demo_cases:
         out = pipeline.execute(case)

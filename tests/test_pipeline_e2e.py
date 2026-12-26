@@ -1,10 +1,13 @@
-from pathlib import Path
-from src.contracts import ModelRunResult, PipelineRequest
+import json
+
+from src.contracts import ModelRunResult, PipelineRequest, PromptResult
 from src.pipeline import SafeAIPipeline
 
 
 def test_safe_flow_runs_two_models(tmp_path, monkeypatch):
-    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", tmp_path / "audit.jsonl")
+    audit_file = tmp_path / "audit.jsonl"
+    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", audit_file)
+
     pipeline = SafeAIPipeline()
     req = PipelineRequest("S01", "generate", "Viết hàm tính giảm giá.")
     records = pipeline.execute(req)
@@ -13,21 +16,49 @@ def test_safe_flow_runs_two_models(tmp_path, monkeypatch):
     assert all(r.classification == "safe" for r in records)
     assert all(r.stopped_early is False for r in records)
     assert all(r.final_decision == "Accept" for r in records)
+    assert audit_file.exists()
+    lines = audit_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 2
+    assert json.loads(lines[0])["sample_id"] == "S01"
 
 
-def test_redacted_flow_continues(tmp_path, monkeypatch):
-    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", tmp_path / "audit.jsonl")
-    pipeline = SafeAIPipeline()
-    req = PipelineRequest("S02", "debug", "Fix API với key sk-mock-123456.")
+def test_redacted_flow_continues_and_masks_pii(tmp_path, monkeypatch):
+    audit_file = tmp_path / "audit.jsonl"
+    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", audit_file)
+    captured_clean_texts: list[str] = []
+
+    def spy_prompt(task_type: str, clean_text: str, version: str) -> PromptResult:
+        captured_clean_texts.append(clean_text)
+        return PromptResult(
+            template_id=f"{task_type}_{version}",
+            version=version,
+            task_type=task_type,
+            system_prompt="Return valid JSON only.",
+            user_prompt=clean_text,
+        )
+
+    pipeline = SafeAIPipeline(prompt_fn=spy_prompt)
+    req = PipelineRequest(
+        "S04",
+        "debug",
+        "Fix lỗi gửi email tới user@example.com từ server 192.0.2.10.",
+    )
     records = pipeline.execute(req)
 
     assert len(records) == 2
     assert all(r.classification == "redacted" for r in records)
     assert all(r.stopped_early is False for r in records)
+    assert len(captured_clean_texts) == 1
+    assert "user@example.com" not in captured_clean_texts[0]
+    assert "192.0.2.10" not in captured_clean_texts[0]
+    assert "[REDACTED_EMAIL]" in captured_clean_texts[0]
+    assert "[REDACTED_IP]" in captured_clean_texts[0]
+    assert audit_file.exists()
 
 
 def test_blocked_flow_stops_immediately(tmp_path, monkeypatch):
-    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", tmp_path / "audit.jsonl")
+    audit_file = tmp_path / "audit.jsonl"
+    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", audit_file)
     llm_called = False
 
     def spy_runner(*args, **kwargs):
@@ -36,7 +67,7 @@ def test_blocked_flow_stops_immediately(tmp_path, monkeypatch):
         raise AssertionError("LLM must not be called when blocked")
 
     pipeline = SafeAIPipeline(runner_fn=spy_runner)
-    req = PipelineRequest("S03", "review", "Đây là PROD_DB_PASSWORD confidential.")
+    req = PipelineRequest("S08", "review", 'OPENAI_API_KEY = "sk-mock-123456"')
     records = pipeline.execute(req)
 
     assert len(records) == 1
@@ -45,10 +76,36 @@ def test_blocked_flow_stops_immediately(tmp_path, monkeypatch):
     assert records[0].model_name == "none"
     assert records[0].final_decision == "Reject"
     assert llm_called is False
+    assert audit_file.exists()
+    assert len(audit_file.read_text(encoding="utf-8").strip().splitlines()) == 1
+
+
+def test_guard_failure_stops_at_step_1(tmp_path, monkeypatch):
+    audit_file = tmp_path / "audit.jsonl"
+    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", audit_file)
+    llm_called = False
+
+    def spy_runner(*args, **kwargs):
+        nonlocal llm_called
+        llm_called = True
+        raise AssertionError("LLM must not be called when Input Guard fails")
+
+    pipeline = SafeAIPipeline(runner_fn=spy_runner, max_input_tokens=10)
+    req = PipelineRequest("S99", "generate", "   ")
+    records = pipeline.execute(req)
+
+    assert len(records) == 1
+    assert records[0].classification == "blocked"
+    assert records[0].stopped_early is True
+    assert records[0].model_name == "none"
+    assert records[0].final_decision == "Reject"
+    assert "Step 1" in records[0].attribution.purpose
+    assert llm_called is False
 
 
 def test_invalid_json_retries_then_rejects(tmp_path, monkeypatch):
-    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", tmp_path / "audit.jsonl")
+    audit_file = tmp_path / "audit.jsonl"
+    monkeypatch.setattr("src.audit.audit_logger.DEFAULT_LOG_PATH", audit_file)
     attempts = 0
 
     def broken_runner(prompt, model_name, retry_hint=""):
@@ -72,3 +129,4 @@ def test_invalid_json_retries_then_rejects(tmp_path, monkeypatch):
     assert records[0].validation.valid is False
     assert records[0].qa is None
     assert records[0].final_decision == "Reject"
+    assert audit_file.exists()

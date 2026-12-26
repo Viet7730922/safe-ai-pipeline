@@ -59,9 +59,10 @@ def create_audit_record(
 
 def append_audit_log(
     record: AuditRecord,
-    log_path: Path = DEFAULT_LOG_PATH,
+    log_path: Optional[Path] = None,
 ) -> Path:
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    with log_path.open("a", encoding="utf-8") as f:
+    target_path = Path(log_path) if log_path is not None else DEFAULT_LOG_PATH
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    with target_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record.to_dict(), ensure_ascii=False) + "\n")
-    return log_path
+    return target_path
