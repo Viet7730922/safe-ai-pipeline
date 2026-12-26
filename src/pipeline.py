@@ -16,81 +16,27 @@ from src.contracts import (
     ValidationResult,
 )
 from src.guard.input_guard import check_input
+from src.prompt.prompt_builder import build_prompt
+from src.qa.qa_gate import qa_gate
 from src.redact.classifier_redactor import classify_and_redact
+from src.runner.model_runner import run_model
+from src.validator.schema_validator import next_action, validate_response
 
 load_dotenv()
 
 
 # =========================================================
-# CÁC HÀM STUB GIẢ LẬP CHO BƯỚC 3–7 (Chờ Trí / Nam merge PR)
-# Bước 1 & 2 đã nối trực tiếp với module thật của Gia (TV1)
-# =========================================================
-def _stub_build_prompt(task_type: str, clean_text: str, version: str) -> PromptResult:
-    return PromptResult(
-        template_id=f"{task_type}_{version}",
-        version=version,
-        task_type=task_type,
-        system_prompt="You are a safe coding assistant. Return valid JSON only.",
-        user_prompt=clean_text,
-    )
-
-
-def _stub_run_model(prompt: PromptResult, model_name: str, retry_hint: str = "") -> ModelRunResult:
-    mock_json = (
-        '{"task_type": "generate", "summary": "Calculate order discount with holiday cap.", '
-        '"code": "def calc_discount(amount): return 0", '
-        '"explanation": "Stub response for pipeline integration testing.", '
-        '"confidence": "high"}'
-    )
-    return ModelRunResult(
-        model_name=model_name,
-        prompt_version=prompt.version,
-        raw_output=mock_json,
-        latency_ms=120,
-        input_tokens=50,
-        output_tokens=60,
-        is_mock=True,
-    )
-
-
-def _stub_validate_json(raw_output: str, retry_count: int) -> ValidationResult:
-    import json
-
-    try:
-        parsed = json.loads(raw_output)
-        return ValidationResult(valid=True, parsed_data=parsed, retry_count=retry_count)
-    except json.JSONDecodeError as exc:
-        return ValidationResult(
-            valid=False,
-            error_type="syntax",
-            error_detail=str(exc),
-            retry_count=retry_count,
-        )
-
-
-def _stub_qa_gate(parsed_data: dict, task_type: str) -> QAResult:
-    return QAResult(
-        syntax_ok=True,
-        logic_ok=True,
-        tests_passed=7,
-        tests_total=7,
-        decision="Accept",
-        notes="Stub QA passed",
-    )
-
-
-# =========================================================
-# LUỒNG PIPELINE CHÍNH (8 BƯỚC)
+# LUỒNG PIPELINE CHÍNH (8 BƯỚC THẬT — TV1 + TV2 + TV3 + TV4)
 # =========================================================
 class SafeAIPipeline:
     def __init__(
         self,
         guard_fn: Callable = check_input,
         redact_fn: Callable = classify_and_redact,
-        prompt_fn: Callable = _stub_build_prompt,
-        runner_fn: Callable = _stub_run_model,
-        validator_fn: Callable = _stub_validate_json,
-        qa_fn: Callable = _stub_qa_gate,
+        prompt_fn: Callable = build_prompt,
+        runner_fn: Callable = run_model,
+        validator_fn: Callable = validate_response,
+        qa_fn: Callable = qa_gate,
         max_input_tokens: Optional[int] = None,
         max_json_retries: Optional[int] = None,
         log_path: Optional[Path] = None,
@@ -113,6 +59,12 @@ class SafeAIPipeline:
         )
         self.log_path = log_path
 
+    def _write_audit(self, record: AuditRecord) -> None:
+        if self.log_path is not None:
+            append_audit_log(record, log_path=self.log_path)
+        else:
+            append_audit_log(record)
+
     def execute(self, request: PipelineRequest) -> list[AuditRecord]:
         records: list[AuditRecord] = []
 
@@ -132,7 +84,7 @@ class SafeAIPipeline:
                 final_decision="Reject",
                 purpose=f"Stopped at Step 1 (Input Guard): {guard_res.reason}",
             )
-            append_audit_log(rec, log_path=self.log_path)
+            self._write_audit(rec)
             return [rec]
 
         # --- BƯỚC 2: Classify & Redact ---
@@ -160,7 +112,7 @@ class SafeAIPipeline:
                 final_decision="Reject",
                 purpose=f"Stopped at Step 2 (Blocked): {redact_res.reason}",
             )
-            append_audit_log(rec, log_path=self.log_path)
+            self._write_audit(rec)
             return [rec]
 
         # --- BƯỚC 3 & 4: Prompt Builder & Library ---
@@ -183,15 +135,37 @@ class SafeAIPipeline:
 
             # Vòng lặp retry giới hạn khi JSON không hợp lệ
             for attempt in range(self.max_json_retries + 1):
-                model_res = self.runner_fn(prompt_res, model_name, retry_hint)
-                val_res = self.validator_fn(model_res.raw_output, attempt)
-                if val_res.valid:
-                    break
-                retry_hint = f"Previous JSON failed ({val_res.error_type}): {val_res.error_detail}. Fix and return valid JSON."
+                if self.runner_fn is run_model:
+                    model_res = run_model(
+                        prompt_res,
+                        model_name,
+                        retry_hint=retry_hint,
+                        use_mock=request.use_mock,
+                    )
+                else:
+                    model_res = self.runner_fn(prompt_res, model_name, retry_hint)
 
-            # Nếu hết lượt retry vẫn lỗi JSON -> Reject, không chạy QA Gate
+                if model_res.error:
+                    val_res = ValidationResult(
+                        valid=False,
+                        error_type="syntax",
+                        error_detail=f"Model error: {model_res.error}",
+                        retry_count=attempt,
+                    )
+                    break
+
+                val_res = self.validator_fn(model_res.raw_output, attempt)
+                action = next_action(val_res, max_retries=self.max_json_retries)
+                if action != "Retry":
+                    break
+                retry_hint = (
+                    f"Previous JSON failed ({val_res.error_type}): "
+                    f"{val_res.error_detail}. Fix and return valid JSON."
+                )
+
+            # Nếu hết lượt retry vẫn lỗi JSON (hoặc lỗi gọi model) -> Reject, không chạy QA Gate
             if not val_res or not val_res.valid or not val_res.parsed_data:
-                qa_res = None
+                qa_res: Optional[QAResult] = None
                 final_decision = "Reject"
             else:
                 # --- BƯỚC 7: QA/QC Gate ---
@@ -211,21 +185,24 @@ class SafeAIPipeline:
                 qa=qa_res,
                 final_decision=final_decision,
             )
-            append_audit_log(rec, log_path=self.log_path)
+            self._write_audit(rec)
             records.append(rec)
 
         return records
 
 
 if __name__ == "__main__":
-    # Smoke test nhanh 3 kịch bản: safe / redacted / blocked
+    # Smoke test nhanh 3 kịch bản: safe / redacted / blocked (dùng --mock để chạy offline)
     pipeline = SafeAIPipeline()
     demo_cases = [
-        PipelineRequest("S01", "generate", "Viết hàm tính giảm giá theo bậc đơn hàng."),
-        PipelineRequest("S04", "debug", "Fix lỗi gửi email xác nhận tới user@example.com từ IP 192.0.2.10."),
-        PipelineRequest("S08", "review", "Fix lỗi gọi API với key sk-mock-123456 giúp tôi."),
+        PipelineRequest("S01", "generate", "Viết hàm tính giảm giá theo bậc đơn hàng.", use_mock=True),
+        PipelineRequest("S04", "debug", "Fix lỗi gửi email xác nhận tới user@example.com từ IP 192.0.2.10.", use_mock=True),
+        PipelineRequest("S08", "review", "Fix lỗi gọi API với key sk-mock-123456 giúp tôi.", use_mock=True),
     ]
     for case in demo_cases:
         out = pipeline.execute(case)
         for r in out:
-            print(f"[{r.sample_id}] class={r.classification} | stopped={r.stopped_early} | model={r.model_name} | decision={r.final_decision}")
+            print(
+                f"[{r.sample_id}] class={r.classification} | stopped={r.stopped_early} "
+                f"| model={r.model_name} | decision={r.final_decision}"
+            )
