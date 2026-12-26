@@ -8,7 +8,7 @@ import pytest
 from src.contracts import ValidationResult, QAResult
 from src.validator.schema_validator import validate_response, next_action
 from src.qa.discount_oracle import giam, CASES
-from src.qa.qa_gate import evaluate_response, evaluate_code
+from src.qa.qa_gate import evaluate_response, evaluate_code, qa_gate
 
 GOOD = """def giam(t, ngay):
     if t < 0:
@@ -82,3 +82,36 @@ def test_restricted():
 
 def test_no_retry():
     assert next_action(validate_response("{}"), 0) == "Reject"
+
+
+SPEC = """import math
+
+HOLIDAYS = {"01/01", "30/04", "01/05", "02/09"}
+
+def calculate_discount(order_amount: float, order_date: str) -> dict:
+    if order_amount < 0:
+        raise ValueError("negative")
+    rate = 0.0
+    if order_amount >= 10_000_000:
+        rate = 0.15
+    elif order_amount >= 5_000_000:
+        rate = 0.10
+    elif order_amount >= 1_000_000:
+        rate = 0.05
+    if rate and order_date in HOLIDAYS:
+        rate += 0.05
+    rate = min(rate, 0.18)
+    amount = math.floor(order_amount * rate)
+    return {"discount_rate": rate, "discount_amount": amount,
+            "final_amount": order_amount - amount}
+"""
+
+
+def test_spec_format():
+    qa = qa_gate({"code": SPEC}, "generate")
+    assert qa.decision == "Accept", qa
+
+
+def test_spec_format_wrong_cap():
+    qa = qa_gate({"code": SPEC.replace("min(rate, 0.18)", "rate")}, "debug")
+    assert qa.decision == "Fix"

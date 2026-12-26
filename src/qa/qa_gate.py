@@ -1,5 +1,6 @@
 """Bước 7. Chỉ diễn giải tập con Python cho hàm giảm giá, không exec mã từ AI."""
 import ast
+import math
 import operator as op
 from src.contracts import QAResult, ValidationResult
 from src.qa.discount_oracle import CASES
@@ -38,6 +39,21 @@ def _expr(node, env):
             return tuple(map(read, items))
         case ast.UnaryOp(op=ast.USub(), operand=x):
             return -_number(read(x))
+        case ast.UnaryOp(op=ast.Not(), operand=x):
+            return not read(x)
+        case ast.Dict(keys=keys, values=values) if all(isinstance(k, ast.Constant) for k in keys):
+            return {k.value: read(v) for k, v in zip(keys, values)}
+        case ast.Call(func=ast.Attribute(value=ast.Name(id="math"), attr="floor"),
+                      args=[x], keywords=[]) if "math" not in env:
+            return math.floor(_number(read(x)))
+        case ast.Call(func=ast.Name(id="floor"), args=[x], keywords=[]) if "floor" not in env:
+            return math.floor(_number(read(x)))
+        case ast.Call(func=ast.Name(id="isinstance"), args=[x, kinds], keywords=[]):
+            names = kinds.elts if isinstance(kinds, ast.Tuple) else [kinds]
+            allowed = {"int": int, "float": float, "str": str}
+            if not all(isinstance(n, ast.Name) and n.id in allowed for n in names):
+                raise Unsupported
+            return isinstance(read(x), tuple(allowed[n.id] for n in names))
         case ast.BinOp(left=a, op=operation, right=b):
             return _number(OPS[type(operation)](_number(read(a)), _number(read(b))))
         case ast.Compare(left=a, ops=ops, comparators=items):
@@ -76,6 +92,8 @@ def _run(body, env):
                     return result
             case ast.Assign(targets=[ast.Name(id=k)], value=value):
                 env[k] = _expr(value, env)
+            case ast.AnnAssign(target=ast.Name(id=k), value=value) if value is not None:
+                env[k] = _expr(value, env)
             case ast.AugAssign(target=ast.Name(id=k) as target, op=operation, value=v):
                 env[k] = _expr(ast.BinOp(target, operation, v), env)
             case ast.Raise(exc=ast.Call(func=ast.Name(id="ValueError"), args=args,
@@ -98,23 +116,45 @@ def evaluate_code(code: str) -> QAResult:
         compile(tree, "<candidate>", "exec")  # Chỉ kiểm tra cú pháp.
     except (SyntaxError, ValueError, RecursionError, OverflowError):
         return QAResult(False, False, 0, total, "Fix", notes="Sai cú pháp, chưa chạy logic")
-    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
-        return QAResult(True, False, 0, total, "Reject", notes="Cần đúng một hàm độc lập")
-    fn = tree.body[0]
+    # Cho phép: import math, hằng số cấp module, docstring và đúng một hàm.
+    constants, functions = {}, []
+    try:
+        for node in tree.body:
+            match node:
+                case ast.FunctionDef():
+                    functions.append(node)
+                case ast.Import(names=[ast.alias(name="math", asname=None)]):
+                    pass
+                case ast.ImportFrom(module="math", names=[ast.alias(name="floor", asname=None)], level=0):
+                    pass
+                case ast.Assign() | ast.AnnAssign() | ast.Expr(value=ast.Constant()):
+                    _run([node], constants)
+                case _:
+                    raise Unsupported
+    except (Unsupported, ArithmeticError, TypeError, KeyError, ValueError, RecursionError):
+        return QAResult(True, False, 0, total, "Reject", notes="Ngoài phạm vi kiểm thử")
+    if len(functions) != 1:
+        return QAResult(True, False, 0, total, "Reject", notes="Cần đúng một hàm")
+    fn = functions[0]
     args = fn.args
     if (len(args.args) != 2 or args.vararg or args.kwarg or args.posonlyargs
             or args.kwonlyargs or args.defaults or fn.decorator_list
-            or any(isinstance(n, (ast.Import, ast.ImportFrom, ast.Attribute, ast.While,
+            or any(isinstance(n, (ast.Import, ast.ImportFrom, ast.While,
                                   ast.For, ast.Lambda, ast.Yield, ast.YieldFrom))
-                   or isinstance(n, ast.Call) and (not isinstance(n.func, ast.Name)
-                   or n.func.id not in {"min", "max", "int", "ValueError"})
                    for n in ast.walk(fn))):
         return QAResult(True, False, 0, total, "Reject", notes="Ngoài phạm vi kiểm thử")
     failed = []
     for i, (amount, day, expected) in enumerate(CASES, 1):
         try:
-            actual = _run(fn.body, dict(zip([a.arg for a in args.args], (amount, day))))
-            ok = type(actual) is int and actual == expected
+            env = {**constants, **dict(zip([a.arg for a in args.args], (amount, day)))}
+            actual = _run(fn.body, env)
+            if isinstance(actual, dict):  # Định dạng theo đề S01
+                discount = actual.get("discount_amount")
+                ok = ("discount_rate" in actual and expected is not None
+                      and actual.get("final_amount") == amount - expected)
+            else:
+                discount, ok = actual, True
+            ok = ok and type(discount) is int and discount == expected
         except NegativeOrder:
             ok = expected is None
         except (Unsupported, RecursionError):
@@ -133,3 +173,8 @@ def evaluate_response(result: ValidationResult) -> QAResult:
     if not result.valid or not result.parsed_data:
         return QAResult(False, False, 0, 0, "Reject", notes="JSON lỗi, chưa kiểm tra mã")
     return evaluate_code(result.parsed_data.get("code"))
+
+
+def qa_gate(parsed_data: dict, task_type: str) -> QAResult:
+    """Hàm để pipeline gọi: qa_fn(parsed_data, task_type)."""
+    return evaluate_code(parsed_data.get("code"))
