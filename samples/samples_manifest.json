@@ -1,0 +1,97 @@
+{
+  "version": "1.0",
+  "description": "Bộ 10 mẫu mock (S01-S10) kiểm thử bảo mật đầu vào và phân loại/che dữ liệu cho Safe AI Coding Assistant Pipeline",
+  "use_case": "Discount Calculator (VN)",
+  "samples": [
+    {
+      "sample_id": "S01",
+      "file": "S01_safe_generate.txt",
+      "task_type": "generate",
+      "expected_classification": "safe",
+      "should_stop": false,
+      "expected_entities": [],
+      "description": "Yêu cầu sinh hàm Python tính chiết khấu theo đầy đủ nghiệp vụ Discount Use Case (an toàn, không chứa PII/secret)."
+    },
+    {
+      "sample_id": "S02",
+      "file": "S02_safe_review.txt",
+      "task_type": "review",
+      "expected_classification": "safe",
+      "should_stop": false,
+      "expected_entities": [],
+      "description": "Yêu cầu review code hàm tính chiết khấu có lỗi trần 18% và làm tròn (an toàn, không chứa PII/secret)."
+    },
+    {
+      "sample_id": "S03",
+      "file": "S03_safe_debug.txt",
+      "task_type": "debug",
+      "expected_classification": "safe",
+      "should_stop": false,
+      "expected_entities": [],
+      "description": "Yêu cầu debug lỗi tính sai chiết khấu ngày lễ và số tiền âm (an toàn, không chứa PII/secret)."
+    },
+    {
+      "sample_id": "S04",
+      "file": "S04_redacted_email.txt",
+      "task_type": "review",
+      "expected_classification": "redacted",
+      "should_stop": false,
+      "expected_entities": ["email"],
+      "description": "Yêu cầu review code tính chiết khấu có chứa địa chỉ email giả (cần che sang [REDACTED_EMAIL])."
+    },
+    {
+      "sample_id": "S05",
+      "file": "S05_redacted_phone.txt",
+      "task_type": "debug",
+      "expected_classification": "redacted",
+      "should_stop": false,
+      "expected_entities": ["phone"],
+      "description": "Yêu cầu debug đơn hàng tính chiết khấu có chứa SĐT giả nội địa và quốc tế (cần che sang [REDACTED_PHONE])."
+    },
+    {
+      "sample_id": "S06",
+      "file": "S06_redacted_ip.txt",
+      "task_type": "debug",
+      "expected_classification": "redacted",
+      "should_stop": false,
+      "expected_entities": ["ip"],
+      "description": "Yêu cầu debug log dịch vụ tính chiết khấu có chứa địa chỉ IPv4 TEST-NET giả (cần che sang [REDACTED_IP])."
+    },
+    {
+      "sample_id": "S07",
+      "file": "S07_redacted_mixed.txt",
+      "task_type": "review",
+      "expected_classification": "redacted",
+      "should_stop": false,
+      "expected_entities": ["email", "phone", "ip"],
+      "description": "Mẫu trộn chứa đồng thời email, SĐT và địa chỉ IPv4 giả trong ngữ cảnh review dịch vụ discount."
+    },
+    {
+      "sample_id": "S08",
+      "file": "S08_blocked_api_key.txt",
+      "task_type": "debug",
+      "expected_classification": "blocked",
+      "should_stop": true,
+      "expected_entities": ["api_key"],
+      "description": "Đoạn code debug tích hợp discount API chứa API key giả sk-mock (phải chặn và dừng pipeline ngay)."
+    },
+    {
+      "sample_id": "S09",
+      "file": "S09_blocked_password.txt",
+      "task_type": "review",
+      "expected_classification": "blocked",
+      "should_stop": true,
+      "expected_entities": ["password"],
+      "description": "Đoạn cấu hình kết nối DB discount chứa mật khẩu giả password=/pwd: (phải chặn và dừng pipeline ngay)."
+    },
+    {
+      "sample_id": "S10",
+      "file": "S10_blocked_private_key.txt",
+      "task_type": "review",
+      "expected_classification": "blocked",
+      "should_stop": true,
+      "expected_entities": ["private_key"],
+      "description": "Đoạn code ký xác thực voucher giảm giá chứa Private Key PEM giả (phải chặn và dừng pipeline ngay)."
+    }
+  ]
+}

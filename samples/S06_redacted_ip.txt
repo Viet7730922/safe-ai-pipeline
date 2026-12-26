@@ -1,0 +1,14 @@
+Nhờ debug lỗi chênh lệch làm tròn chiết khấu xuất hiện trong log từ cụm máy chủ thử nghiệm:
+- Gateway node (TEST-NET mock): 192.0.2.10
+- Pricing worker (TEST-NET mock): 198.51.100.25
+
+Trích đoạn log:
+[WARN] Worker 198.51.100.25 received order_amount=1_234_567, order_date=30/04 from 192.0.2.10
+[WARN] Expected floor(1_234_567 * 0.10) = 123_456, actual returned = 123_457
+
+Đoạn code gây lỗi:
+```python
+def calc_discount_vnd(order_amount: float, rate: float) -> int:
+    return int(round(order_amount * rate))
+```
+Hãy giải thích vì sao dùng `round` gây sai số 1 đồng và sửa lại dùng `math.floor`.

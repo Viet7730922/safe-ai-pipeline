@@ -1,0 +1,16 @@
+Nhờ debug lỗi 401 khi gọi dịch vụ kiểm tra ngày lễ để tính chiết khấu đơn hàng >= 1_000_000:
+
+```python
+import requests
+
+API_ENDPOINT = "https://holiday.example.com/api/v1/check"
+API_KEY = "sk-mock-1234567890abcdef"
+
+def is_vietnam_holiday(order_date: str) -> bool:
+    headers = {"Authorization": f"Bearer {API_KEY}"}
+    resp = requests.get(API_ENDPOINT, params={"date": order_date}, headers=headers, timeout=5)
+    resp.raise_for_status()
+    return bool(resp.json().get("is_holiday"))
+```
+
+Tại sao lời gọi trên thỉnh thoảng bị timeout khi tính discount cho đơn ngày 30/04?

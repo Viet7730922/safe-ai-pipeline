@@ -1,0 +1,27 @@
+Hãy review đoạn code Python tính chiết khấu dưới đây và chỉ ra các lỗi nghiệp vụ so với đặc tả (trần giảm giá 18%, làm tròn xuống đến đồng, kiểm tra số âm, ngày lễ 01/01, 30/04, 01/05, 02/09):
+
+```python
+HOLIDAYS = {"01/01", "30/04", "01/05"}
+
+def calculate_discount(order_amount: float, order_date: str) -> dict:
+    if order_amount < 1_000_000:
+        rate = 0.0
+    elif order_amount < 5_000_000:
+        rate = 0.05
+    elif order_amount < 10_000_000:
+        rate = 0.10
+    else:
+        rate = 0.15
+
+    if order_date in HOLIDAYS:
+        rate += 0.05
+
+    discount_amount = round(order_amount * rate)
+    return {
+        "discount_rate": rate,
+        "discount_amount": discount_amount,
+        "final_amount": order_amount - discount_amount,
+    }
+```
+
+Đề xuất phiên bản đã sửa ngắn gọn, dễ đọc và liệt kê các test case biên cần bổ sung.

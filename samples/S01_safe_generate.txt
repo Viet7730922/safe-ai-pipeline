@@ -1,0 +1,15 @@
+Hãy viết một hàm Python `calculate_discount(order_amount: float, order_date: str) -> dict` tuân thủ các quy tắc nghiệp vụ sau:
+
+1. Kiểm tra đầu vào:
+   - Nếu `order_amount < 0`, ném ra ngoại lệ `ValueError("Giá trị đơn hàng không được âm")`.
+2. Mức giảm giá cơ bản theo giá trị đơn hàng (VNĐ):
+   - Đơn < 1_000_000: 0%
+   - Từ 1_000_000 đến < 5_000_000: 5%
+   - Từ 5_000_000 đến < 10_000_000: 10%
+   - Từ 10_000_000 trở lên: 15%
+3. Ưu đãi ngày lễ (định dạng `DD/MM`, gồm `01/01`, `30/04`, `01/05`, `02/09`):
+   - Cộng thêm 5% nếu giá trị đơn hàng >= 1_000_000.
+4. Trần giảm giá (Cap) và làm tròn:
+   - Tổng tỷ lệ giảm giá tối đa không vượt quá 18%.
+   - Số tiền giảm giá phải được làm tròn xuống đến đồng (`math.floor`).
+5. Kết quả trả về gồm: `discount_rate`, `discount_amount`, và `final_amount`.
