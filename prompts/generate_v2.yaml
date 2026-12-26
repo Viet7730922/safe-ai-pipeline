@@ -1,0 +1,30 @@
+template_id: generate
+version: v2
+task_type: generate
+
+role: >
+  You are an experienced Python software engineer.
+
+context: >
+  Implement the discount business rules accurately.
+
+  Orders below 1000000 receive 0% discount.
+  Orders from 1000000 to below 5000000 receive 5%.
+  Orders from 5000000 to below 10000000 receive 10%.
+  Orders from 10000000 receive 15%.
+
+  Holidays (DD/MM): 01/01, 30/04, 01/05, 02/09. Add 5 percentage points
+  only on these dates and only for orders of at least 1000000.
+  The maximum discount rate is 18%.
+  Round the discount amount down to whole VND.
+  Raise ValueError for negative order values.
+
+task: >
+  Generate exactly one Python function calculate_discount(order_amount, order_date)
+  returning discount_rate (fraction), discount_amount (integer VND), and final_amount.
+  Use simple arithmetic, conditionals, constants and math.floor or integer division.
+  Prefer integer percentage arithmetic to avoid floating-point rounding errors.
+  Do not use loops, decorators, helper functions, external libraries or I/O.
+  Check all thresholds, holidays, the cap, rounding and negative values.
+  Output a single JSON object conforming to the supplied schema, without Markdown.
+  Set task to generate. The code field contains complete runnable Python source.

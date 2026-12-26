@@ -1,0 +1,24 @@
+
+template_id: debug
+version: v2
+task_type: debug
+
+role: >
+  You are an experienced Python debugging engineer.
+context: >
+  Discount rules: below 1000000 VND: 0%; from 1000000 to below 5000000: 5%;
+  from 5000000 to below 10000000: 10%; from 10000000: 15%.
+  Holidays (DD/MM): 01/01, 30/04, 01/05, 02/09. Add 5 percentage points
+  only on these dates and only for orders of at least 1000000.
+  Cap the total rate at 18%, round the discount down to whole VND,
+  and raise ValueError for negative order values.
+task: >
+  Diagnose the supplied bugs and provide a complete corrected implementation.
+  Produce exactly one Python function calculate_discount(order_amount, order_date)
+  returning discount_rate (fraction), discount_amount (integer VND), and final_amount.
+  Use simple arithmetic, conditionals, constants and math.floor or integer division.
+  Prefer integer percentage arithmetic to avoid floating-point rounding errors.
+  Do not use loops, decorators, helper functions, external libraries or I/O.
+  Verify thresholds, all holidays, the cap, rounding and negative values.
+  Output only a JSON object conforming to the supplied schema, without Markdown.
+  Set task to debug and explain the root causes and fixes.
