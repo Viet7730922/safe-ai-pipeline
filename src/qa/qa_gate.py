@@ -3,7 +3,7 @@ import ast
 import math
 import operator as op
 from src.contracts import QAResult, ValidationResult
-from src.qa.discount_oracle import CASES
+from src.qa.discount_oracle import CASES, discount_percent
 
 OPS = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.FloorDiv: op.floordiv,
        ast.Div: op.truediv, ast.Mod: op.mod, ast.Lt: op.lt, ast.LtE: op.le,
@@ -150,7 +150,11 @@ def evaluate_code(code: str) -> QAResult:
             actual = _run(fn.body, env)
             if isinstance(actual, dict):  # Định dạng theo đề S01
                 discount = actual.get("discount_amount")
-                ok = ("discount_rate" in actual and expected is not None
+                rate = actual.get("discount_rate")
+                ok = (expected is not None
+                      and type(rate) in (int, float) and 0 <= rate <= 0.18
+                      and math.isclose(rate, discount_percent(amount, day) / 100,
+                                       rel_tol=0, abs_tol=1e-12)
                       and actual.get("final_amount") == amount - expected)
             else:
                 discount, ok = actual, True
