@@ -12,6 +12,9 @@ from dotenv import load_dotenv
 from src.contracts import ModelRunResult, PromptResult
 
 TIMEOUT = (10, 120)
+OLLAMA_TIMEOUT = (10, 600)
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+OLLAMA_MAX_OUTPUT_TOKENS = 2048
 ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 
 _MOCK_CODE = """def calculate_discount(order_amount, order_date):
@@ -32,8 +35,8 @@ _MOCK_CODE = """def calculate_discount(order_amount, order_date):
 """
 
 
-def _post(url, payload, headers=None):
-    response = requests.post(url, json=payload, headers=headers, timeout=TIMEOUT,
+def _post(url, payload, headers=None, timeout=TIMEOUT):
+    response = requests.post(url, json=payload, headers=headers, timeout=timeout,
                              allow_redirects=False)
     if not 200 <= response.status_code < 300:
         raise requests.HTTPError(response=response)
@@ -46,7 +49,7 @@ def _gemini(model, system, user, key):
         {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0},
+            "generationConfig": {"responseMimeType": "application/json"},
         },
         {"x-goog-api-key": key},
     )
@@ -64,8 +67,9 @@ def _ollama(model, system, user):
                      {"role": "user", "content": user}],
         "format": "json",
         "stream": False,
-        "options": {"temperature": 0},
-    })
+        "think": False,
+        "options": {"temperature": 0, "num_predict": OLLAMA_MAX_OUTPUT_TOKENS},
+    }, timeout=OLLAMA_TIMEOUT)
     return data["message"]["content"], data.get("prompt_eval_count", 0), data.get("eval_count", 0)
 
 
