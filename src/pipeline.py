@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 import os
 from pathlib import Path
 from typing import Callable, Optional
@@ -23,6 +24,18 @@ from src.runner.model_runner import run_model
 from src.validator.schema_validator import next_action, validate_response
 
 load_dotenv()
+
+
+@dataclass
+class PipelineExecutionDetail:
+    """Chi tiết một lượt chạy pipeline (phục vụ tổng hợp reports/)."""
+
+    request: PipelineRequest
+    guard_result: GuardResult
+    redact_result: Optional[RedactResult] = None
+    prompt_result: Optional[PromptResult] = None
+    model_results: list[ModelRunResult] = field(default_factory=list)
+    records: list[AuditRecord] = field(default_factory=list)
 
 
 # =========================================================
@@ -66,7 +79,11 @@ class SafeAIPipeline:
             append_audit_log(record)
 
     def execute(self, request: PipelineRequest) -> list[AuditRecord]:
+        return self.execute_detailed(request).records
+
+    def execute_detailed(self, request: PipelineRequest) -> PipelineExecutionDetail:
         records: list[AuditRecord] = []
+        model_results: list[ModelRunResult] = []
 
         # --- BƯỚC 1: Input Guard ---
         guard_res: GuardResult = self.guard_fn(request.raw_input, self.max_input_tokens)
@@ -85,7 +102,19 @@ class SafeAIPipeline:
                 purpose=f"Stopped at Step 1 (Input Guard): {guard_res.reason}",
             )
             self._write_audit(rec)
-            return [rec]
+            return PipelineExecutionDetail(
+                request=request,
+                guard_result=guard_res,
+                redact_result=RedactResult(
+                    sample_id=request.sample_id,
+                    classification="blocked",
+                    clean_text="",
+                    should_stop=True,
+                    redacted_items=[],
+                    reason=f"Input Guard không đạt: {guard_res.reason}",
+                ),
+                records=[rec],
+            )
 
         # --- BƯỚC 2: Classify & Redact ---
         if self.redact_fn is classify_and_redact:
@@ -113,7 +142,12 @@ class SafeAIPipeline:
                 purpose=f"Stopped at Step 2 (Blocked): {redact_res.reason}",
             )
             self._write_audit(rec)
-            return [rec]
+            return PipelineExecutionDetail(
+                request=request,
+                guard_result=guard_res,
+                redact_result=redact_res,
+                records=[rec],
+            )
 
         # --- BƯỚC 3 & 4: Prompt Builder & Library ---
         prompt_res: PromptResult = self.prompt_fn(
@@ -163,6 +197,9 @@ class SafeAIPipeline:
                     f"{val_res.error_detail}. Fix and return valid JSON."
                 )
 
+            if model_res is not None:
+                model_results.append(model_res)
+
             # Nếu hết lượt retry vẫn lỗi JSON (hoặc lỗi gọi model) -> Reject, không chạy QA Gate
             if not val_res or not val_res.valid or not val_res.parsed_data:
                 qa_res: Optional[QAResult] = None
@@ -188,7 +225,14 @@ class SafeAIPipeline:
             self._write_audit(rec)
             records.append(rec)
 
-        return records
+        return PipelineExecutionDetail(
+            request=request,
+            guard_result=guard_res,
+            redact_result=redact_res,
+            prompt_result=prompt_res,
+            model_results=model_results,
+            records=records,
+        )
 
 
 if __name__ == "__main__":
