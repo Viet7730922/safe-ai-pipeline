@@ -17,9 +17,20 @@ task: >
   and provide the complete corrected code (or keep it if correct).
   Produce exactly one Python function calculate_discount(order_amount, order_date)
   returning discount_rate (fraction), discount_amount (integer VND), and final_amount.
-  Use simple arithmetic, conditionals, constants and math.floor or integer division.
-  Prefer integer percentage arithmetic to avoid floating-point rounding errors.
-  Do not use loops, decorators, helper functions, external libraries or I/O.
+  QA compatibility is mandatory: use only one function with two required positional
+  arguments, simple named assignments, if/elif/else, arithmetic, comparisons,
+  Boolean expressions, a literal dictionary return and ValueError for negative amounts.
+  order_date is already a DD/MM string. Compare it directly with the four holiday
+  strings, for example order_date in ("01/01", "30/04", "01/05", "02/09").
+  Do not parse dates, call .split() or other string methods, use try/except,
+  unpack tuples, use nested collections, loops, comprehensions, classes,
+  decorators, helper functions, imports other than math, or I/O.
+  Keep the discount percentage as an integer internally and cap it at 18.
+  Return discount_rate as a fractional value: 5% is 0.05 and 18% is 0.18,
+  not 5 or 18. Compute discount_amount as an integer rounded down with
+  int(order_amount * percent // 100) or math.floor(order_amount * percent / 100).
+  Compute final_amount as order_amount - discount_amount without rounding
+  or converting order_amount to int.
   Explain important boundary tests and do not claim to have executed them.
   Output only a JSON object conforming to the supplied schema, without Markdown.
   Set task to review.
