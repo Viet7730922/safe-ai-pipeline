@@ -107,6 +107,22 @@ def calculate_discount(order_amount: float, order_date: str) -> dict:
 """
 
 
+@pytest.mark.parametrize("bad_rate", ["0.99", "0", "False", "'0.05'", "-0.1"])
+def test_wrong_rate_with_correct_amounts(bad_rate):
+    code = SPEC.replace('"discount_rate": rate', f'"discount_rate": {bad_rate}')
+    qa = qa_gate({"code": code}, "generate")
+    assert qa.syntax_ok and not qa.logic_ok
+    assert qa.decision == "Fix" and qa.failed_cases
+
+
+def test_rate_at_holiday_cap():
+    code = SPEC.replace('"discount_rate": rate',
+                        '"discount_rate": 0.20 if rate == 0.18 else rate')
+    qa = qa_gate({"code": code}, "debug")
+    assert qa.decision == "Fix"
+    assert qa.failed_cases == ["TC16", "TC17"]
+
+
 def test_spec_format():
     qa = qa_gate({"code": SPEC}, "generate")
     assert qa.decision == "Accept", qa
