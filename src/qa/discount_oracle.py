@@ -2,13 +2,17 @@
 HOLIDAYS = {"01/01", "30/04", "01/05", "02/09"}
 
 
-def giam(t: int, ngay: str) -> int:
+def discount_percent(t: int, ngay: str) -> int:
     if t < 0:
         raise ValueError("Đơn hàng âm")
     rate = 15 if t >= 10_000_000 else 10 if t >= 5_000_000 else 5 if t >= 1_000_000 else 0
     if rate and ngay in HOLIDAYS:
         rate += 5
-    return t * min(rate, 18) // 100
+    return min(rate, 18)
+
+
+def giam(t: int, ngay: str) -> int:
+    return t * discount_percent(t, ngay) // 100
 
 
 CASES = (
