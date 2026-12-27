@@ -125,9 +125,9 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     reports_dir = Path(args.reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
 
-    # Làm sạch audit_log.jsonl trước mỗi lượt benchmark để evidence nhất quán 100%
+    # Mặc định giữ nguyên lịch sử audit_log.jsonl (append-only); chỉ xóa khi truyền --fresh-audit
     audit_path = reports_dir / "audit_log.jsonl"
-    if audit_path.exists():
+    if args.fresh_audit and audit_path.exists():
         audit_path.unlink()
 
     pipeline = SafeAIPipeline(log_path=audit_path)
@@ -212,6 +212,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--mock", action="store_true", help="Chạy chế độ mock offline (không gọi API thật)")
     p_bench.add_argument("--samples-dir", type=str, default=str(DEFAULT_SAMPLES_DIR), help="Thư mục chứa bộ samples")
     p_bench.add_argument("--reports-dir", type=str, default=str(DEFAULT_REPORTS_DIR), help="Thư mục xuất 5 tệp báo cáo")
+    p_bench.add_argument(
+        "--fresh-audit",
+        action="store_true",
+        help="Xóa audit_log.jsonl cũ trước khi chạy benchmark (mặc định giữ và ghi nối tiếp lịch sử).",
+    )
     p_bench.set_defaults(func=cmd_benchmark)
 
     return parser

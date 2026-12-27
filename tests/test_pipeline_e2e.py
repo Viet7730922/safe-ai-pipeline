@@ -263,3 +263,69 @@ def test_cli_benchmark_generates_all_5_reports(tmp_path):
         "purpose",
         "human_written_or_edited",
     }
+
+
+def test_qa_report_separates_skipped_runs_from_qa_rejects():
+    from src.audit.audit_logger import create_audit_record
+    from src.audit.report_generator import build_qa_report
+    from src.contracts import QAResult, ValidationResult
+
+    skipped_rec = create_audit_record(
+        sample_id="S01",
+        task_type="generate",
+        classification="safe",
+        stopped_early=False,
+        model_name="mock-a",
+        prompt_version="v2",
+        latency_ms=10,
+        validation=ValidationResult(False, "syntax", "JSON không hợp lệ", 2),
+        qa=None,
+        final_decision="Reject",
+    )
+    qa_reject_rec = create_audit_record(
+        sample_id="S02",
+        task_type="review",
+        classification="safe",
+        stopped_early=False,
+        model_name="mock-b",
+        prompt_version="v2",
+        latency_ms=12,
+        validation=ValidationResult(True, parsed_data={"code": "x = 1"}),
+        qa=QAResult(True, False, 0, 19, "Reject", notes="Cần đúng một hàm"),
+        final_decision="Reject",
+    )
+
+    report = build_qa_report([skipped_rec, qa_reject_rec])
+    assert report["summary"]["total_runs"] == 1
+    assert report["summary"]["skipped_before_qa"] == 1
+    assert report["summary"]["decisions"] == {"Accept": 0, "Fix": 0, "Reject": 1}
+    assert len(report["entries"]) == 1
+    assert report["entries"][0]["model_name"] == "mock-b"
+    assert len(report["skipped_entries"]) == 1
+    assert report["skipped_entries"][0]["model_name"] == "mock-a"
+
+
+def test_cli_benchmark_preserves_audit_history_unless_fresh_flag(tmp_path):
+    from main import main as cli_main
+
+    reports_dir = tmp_path / "reports"
+    audit_path = reports_dir / "audit_log.jsonl"
+
+    assert cli_main(["benchmark", "--mock", "--reports-dir", str(reports_dir)]) == 0
+    first_count = len(audit_path.read_text(encoding="utf-8").strip().splitlines())
+    assert first_count == 21
+
+    # Chạy lần 2 không truyền --fresh-audit -> giữ nguyên lịch sử cũ (ghi nối tiếp)
+    assert cli_main(["benchmark", "--mock", "--reports-dir", str(reports_dir)]) == 0
+    second_count = len(audit_path.read_text(encoding="utf-8").strip().splitlines())
+    assert second_count == 42
+
+    # Truyền --fresh-audit -> tạo lại tệp audit_log.jsonl sạch chỉ cho lượt chạy này
+    assert (
+        cli_main(
+            ["benchmark", "--mock", "--fresh-audit", "--reports-dir", str(reports_dir)]
+        )
+        == 0
+    )
+    fresh_count = len(audit_path.read_text(encoding="utf-8").strip().splitlines())
+    assert fresh_count == 21

@@ -71,23 +71,47 @@ def build_json_validation_report(records: list[AuditRecord]) -> dict[str, Any]:
 
 
 def build_qa_report(records: list[AuditRecord]) -> dict[str, Any]:
-    """Tổng hợp kết quả Bước 7 (QA/QC Gate: Syntax, Logic, Accept/Fix/Reject)."""
+    """Tổng hợp kết quả Bước 7 (QA/QC Gate: Syntax, Logic, Accept/Fix/Reject).
+
+    Chỉ thống kê quyết định QA (Accept/Fix/Reject) cho các lượt thực sự qua QA Gate
+    (`rec.qa is not None`). Các lượt lỗi JSON/Model trước QA được tách riêng vào
+    `skipped_before_qa` và `skipped_entries`.
+    """
     decisions = {"Accept": 0, "Fix": 0, "Reject": 0}
     syntax_passed = 0
     logic_passed = 0
     entries: list[dict[str, Any]] = []
+    skipped_entries: list[dict[str, Any]] = []
 
     for rec in records:
         if rec.stopped_early:
             continue
 
         qa = rec.qa
-        decision = qa.decision if qa is not None else rec.final_decision
-        if decision in decisions:
-            decisions[decision] += 1
-        if qa is not None and qa.syntax_ok:
+        if qa is None:
+            skipped_entries.append(
+                {
+                    "run_id": rec.run_id,
+                    "sample_id": rec.sample_id,
+                    "task_type": rec.task_type,
+                    "classification": rec.classification,
+                    "model_name": rec.model_name,
+                    "prompt_version": rec.prompt_version,
+                    "final_decision": rec.final_decision,
+                    "reason": (
+                        f"Bỏ qua QA Gate do lỗi JSON/Model: {rec.validation.error_detail}"
+                        if rec.validation is not None
+                        else "Bỏ qua QA Gate"
+                    ),
+                }
+            )
+            continue
+
+        if qa.decision in decisions:
+            decisions[qa.decision] += 1
+        if qa.syntax_ok:
             syntax_passed += 1
-        if qa is not None and qa.logic_ok:
+        if qa.logic_ok:
             logic_passed += 1
 
         entries.append(
@@ -98,34 +122,27 @@ def build_qa_report(records: list[AuditRecord]) -> dict[str, Any]:
                 "classification": rec.classification,
                 "model_name": rec.model_name,
                 "prompt_version": rec.prompt_version,
-                "syntax_ok": qa.syntax_ok if qa is not None else False,
-                "logic_ok": qa.logic_ok if qa is not None else False,
-                "tests_passed": qa.tests_passed if qa is not None else 0,
-                "tests_total": qa.tests_total if qa is not None else 0,
-                "failed_cases": list(qa.failed_cases) if qa is not None else [],
-                "decision": decision,
-                "notes": (
-                    qa.notes
-                    if qa is not None
-                    else (
-                        f"Bỏ qua QA Gate do lỗi JSON/Model: {rec.validation.error_detail}"
-                        if rec.validation is not None
-                        else "Bỏ qua QA Gate"
-                    )
-                ),
+                "syntax_ok": qa.syntax_ok,
+                "logic_ok": qa.logic_ok,
+                "tests_passed": qa.tests_passed,
+                "tests_total": qa.tests_total,
+                "failed_cases": list(qa.failed_cases),
+                "decision": qa.decision,
+                "notes": qa.notes,
             }
         )
 
-    total_runs = len(entries)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "summary": {
-            "total_runs": total_runs,
+            "total_runs": len(entries),
+            "skipped_before_qa": len(skipped_entries),
             "syntax_passed": syntax_passed,
             "logic_passed": logic_passed,
             "decisions": decisions,
         },
         "entries": entries,
+        "skipped_entries": skipped_entries,
     }
 
 
