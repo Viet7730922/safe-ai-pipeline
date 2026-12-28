@@ -1,0 +1,160 @@
+{
+  "total_samples": 10,
+  "summary": {
+    "safe": 3,
+    "redacted": 4,
+    "blocked": 3
+  },
+  "entity_totals": {
+    "email": 3,
+    "phone": 3,
+    "ip": 5,
+    "api_key": 1,
+    "password": 2,
+    "private_key": 1
+  },
+  "entries": [
+    {
+      "sample_id": "S01",
+      "classification": "safe",
+      "decision": "allow",
+      "should_stop": false,
+      "total_replacements": 0,
+      "reason": "Không phát hiện thông tin nhạy cảm.",
+      "redacted_items": []
+    },
+    {
+      "sample_id": "S02",
+      "classification": "safe",
+      "decision": "allow",
+      "should_stop": false,
+      "total_replacements": 0,
+      "reason": "Không phát hiện thông tin nhạy cảm.",
+      "redacted_items": []
+    },
+    {
+      "sample_id": "S03",
+      "classification": "safe",
+      "decision": "allow",
+      "should_stop": false,
+      "total_replacements": 0,
+      "reason": "Không phát hiện thông tin nhạy cảm.",
+      "redacted_items": []
+    },
+    {
+      "sample_id": "S04",
+      "classification": "redacted",
+      "decision": "redact_and_continue",
+      "should_stop": false,
+      "total_replacements": 2,
+      "reason": "Đã che thông tin PII (email->[REDACTED_EMAIL] (x2)).",
+      "redacted_items": [
+        {
+          "entity_type": "email",
+          "placeholder": "[REDACTED_EMAIL]",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "sample_id": "S05",
+      "classification": "redacted",
+      "decision": "redact_and_continue",
+      "should_stop": false,
+      "total_replacements": 2,
+      "reason": "Đã che thông tin PII (phone->[REDACTED_PHONE] (x2)).",
+      "redacted_items": [
+        {
+          "entity_type": "phone",
+          "placeholder": "[REDACTED_PHONE]",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "sample_id": "S06",
+      "classification": "redacted",
+      "decision": "redact_and_continue",
+      "should_stop": false,
+      "total_replacements": 4,
+      "reason": "Đã che thông tin PII (ip->[REDACTED_IP] (x4)).",
+      "redacted_items": [
+        {
+          "entity_type": "ip",
+          "placeholder": "[REDACTED_IP]",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "sample_id": "S07",
+      "classification": "redacted",
+      "decision": "redact_and_continue",
+      "should_stop": false,
+      "total_replacements": 3,
+      "reason": "Đã che thông tin PII (email->[REDACTED_EMAIL] (x1), phone->[REDACTED_PHONE] (x1), ip->[REDACTED_IP] (x1)).",
+      "redacted_items": [
+        {
+          "entity_type": "email",
+          "placeholder": "[REDACTED_EMAIL]",
+          "count": 1
+        },
+        {
+          "entity_type": "phone",
+          "placeholder": "[REDACTED_PHONE]",
+          "count": 1
+        },
+        {
+          "entity_type": "ip",
+          "placeholder": "[REDACTED_IP]",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "sample_id": "S08",
+      "classification": "blocked",
+      "decision": "block",
+      "should_stop": true,
+      "total_replacements": 1,
+      "reason": "Phát hiện thông tin bí mật bị chặn (api_key->[REDACTED_API_KEY] (x1)). Dừng pipeline ngay.",
+      "redacted_items": [
+        {
+          "entity_type": "api_key",
+          "placeholder": "[REDACTED_API_KEY]",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "sample_id": "S09",
+      "classification": "blocked",
+      "decision": "block",
+      "should_stop": true,
+      "total_replacements": 2,
+      "reason": "Phát hiện thông tin bí mật bị chặn (password->[REDACTED_PASSWORD] (x2)). Dừng pipeline ngay.",
+      "redacted_items": [
+        {
+          "entity_type": "password",
+          "placeholder": "[REDACTED_PASSWORD]",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "sample_id": "S10",
+      "classification": "blocked",
+      "decision": "block",
+      "should_stop": true,
+      "total_replacements": 1,
+      "reason": "Phát hiện thông tin bí mật bị chặn (private_key->[REDACTED_PRIVATE_KEY] (x1)). Dừng pipeline ngay.",
+      "redacted_items": [
+        {
+          "entity_type": "private_key",
+          "placeholder": "[REDACTED_PRIVATE_KEY]",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
