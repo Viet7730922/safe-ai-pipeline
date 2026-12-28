@@ -36,11 +36,55 @@ class _DetectionRule:
     pattern: Pattern[str]
 
 
-# Biểu thức chính quy cho một octet IPv4 hợp lệ (0-255)
-_IPV4_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+# Ký tự khoảng trắng ngang (không vượt qua xuống dòng)
+_HSPACE = r"[ \t\u00a0]"
+
+
+def _spaced_literal(text: str) -> str:
+    """Chèn khoảng trắng ngang tùy chọn giữa từng ký tự để bắt dạng cố tình tách cách."""
+    return f"{_HSPACE}*".join(re.escape(ch) for ch in text)
+
+
+# Từ khóa nhạy cảm cho luật BLOCKED (hỗ trợ cả dạng viết liền và cố tình chèn khoảng trắng)
+_BEGIN_KW = _spaced_literal("BEGIN")
+_END_KW = _spaced_literal("END")
+_PRIVATE_KEY_KW = rf"{_spaced_literal('PRIVATE')}{_HSPACE}+{_spaced_literal('KEY')}"
+_PASSWORD_KW = (
+    rf"(?:{_spaced_literal('password')}|{_spaced_literal('passwd')}|{_spaced_literal('pwd')})"
+)
+
+# Biểu thức chính quy cho một octet IPv4 hợp lệ (0-255): dạng chuẩn và dạng tách khoảng trắng
+_IPV4_STRICT_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+_IPV4_SPACED_OCTET = (
+    rf"(?:"
+    rf"2{_HSPACE}*5{_HSPACE}*[0-5]"
+    rf"|2{_HSPACE}*[0-4]{_HSPACE}*\d"
+    rf"|1{_HSPACE}*\d{_HSPACE}*\d"
+    rf"|[1-9]{_HSPACE}*\d"
+    rf"|\d"
+    rf")"
+)
+_IP_DOT = rf"{_HSPACE}*\.{_HSPACE}*"
+# Chặn chuỗi >4 đoạn phân tách bằng dấu chấm (VD: "1 . 2 . 3 . 4 . 5" hay SĐT tách dấu chấm) nhưng vẫn cho phép "1. 192.0.2.10"
+_IP_CHAIN_PREFIX_PATTERN = re.compile(rf"(?:\d\.|\d{_HSPACE}+\.{_HSPACE}*)$")
 
 # Đầu số di động Việt Nam hợp lệ: 03, 05, 07, 08, 09 (10 số) và cố định 02x (11 số)
 _VN_MOBILE_PREFIX = r"[35789]"
+
+# Ký tự phân tách ngang cho SĐT (khoảng trắng, tab, dấu gạch ngang hoặc dấu chấm; không vượt qua xuống dòng)
+_PHONE_SEP = rf"{_HSPACE}*(?:[.-]{_HSPACE}*)?"
+
+# Dấu chấm phân tách email (chấp nhận cả dạng cố tình cách trước dấu chấm như "gmail . com" nhưng không ăn sang câu sau ". Next")
+_EMAIL_DOT = rf"(?:\.|{_HSPACE}+\.{_HSPACE}*)"
+_EMAIL_LOCAL_PART = (
+    rf"[A-Za-z0-9](?:(?:[A-Za-z0-9_%+-]|{_EMAIL_DOT})*[A-Za-z0-9_])?"
+)
+_EMAIL_DOMAIN = (
+    rf"(?:"
+    rf"[A-Za-z0-9-]+(?:{_EMAIL_DOT}[A-Za-z0-9-]+)*{_EMAIL_DOT}[A-Za-z]{{2,}}"
+    rf"|[A-Za-z0-9-]+{_HSPACE}*\.{_HSPACE}*[A-Za-z]{{2,}}"
+    rf")"
+)
 
 # Nhóm luật BLOCKED: phát hiện thông tin bí mật -> dừng pipeline ngay lập tức
 BLOCKED_RULES: tuple[_DetectionRule, ...] = (
@@ -48,9 +92,9 @@ BLOCKED_RULES: tuple[_DetectionRule, ...] = (
         entity_type="private_key",
         placeholder="[REDACTED_PRIVATE_KEY]",
         pattern=re.compile(
-            r"-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----"
-            r"(?:[\s\S]*?-----END(?: [A-Z0-9]+)* PRIVATE KEY-----)?"
-            r"|\bBEGIN PRIVATE KEY\b",
+            rf"-{{3,}}{_HSPACE}*{_BEGIN_KW}(?:{_HSPACE}+[A-Z0-9]+)*{_HSPACE}+{_PRIVATE_KEY_KW}{_HSPACE}*-{{3,}}"
+            rf"(?:[\s\S]*?-{{3,}}{_HSPACE}*{_END_KW}(?:{_HSPACE}+[A-Z0-9]+)*{_HSPACE}+{_PRIVATE_KEY_KW}{_HSPACE}*-{{3,}})?"
+            rf"|\b{_BEGIN_KW}{_HSPACE}+{_PRIVATE_KEY_KW}\b",
             re.IGNORECASE,
         ),
     ),
@@ -58,11 +102,17 @@ BLOCKED_RULES: tuple[_DetectionRule, ...] = (
         entity_type="api_key",
         placeholder="[REDACTED_API_KEY]",
         pattern=re.compile(
-            r"(?<![A-Za-z0-9_-])(?:"
+            r"(?<![\w-])(?:"
+            # Dạng viết liền chuẩn (giữ đúng tọa độ biên của key)
             r"sk-[A-Za-z0-9_-]{6,}"
             r"|AIza[0-9A-Za-z_-]{8,}"
             r"|ghp_[A-Za-z0-9_-]{8,}"
             r"|AKIA[0-9A-Za-z_-]{8,}"
+            # Dạng cố tình chèn khoảng trắng trong tiền tố hoặc thân key (VD: sk - mock - 123456, s k - m o c k - 1 2 3 4 5 6)
+            rf"|{_spaced_literal('sk-')}(?:{_HSPACE}*[A-Za-z0-9_-]){{6,}}"
+            rf"|{_spaced_literal('AIza')}(?:{_HSPACE}*[0-9A-Za-z_-]){{8,}}"
+            rf"|{_spaced_literal('ghp_')}(?:{_HSPACE}*[A-Za-z0-9_-]){{8,}}"
+            rf"|{_spaced_literal('AKIA')}(?:{_HSPACE}*[0-9A-Za-z_-]){{8,}}"
             r")"
         ),
     ),
@@ -70,58 +120,62 @@ BLOCKED_RULES: tuple[_DetectionRule, ...] = (
         entity_type="password",
         placeholder="[REDACTED_PASSWORD]",
         pattern=re.compile(
-            r"(?i)\b(?:[a-z0-9_]*_)?(?:password|passwd|pwd)\b"
-            r"[\"']?\s*[:=]\s*"
-            r"(?:\"([^\"\r\n]+)\"|'([^'\r\n]+)'|([^\s,;\"'`}\])&]+))"
+            rf"(?i)(?<![A-Za-z0-9])(?:[a-z0-9_]*_)?{_PASSWORD_KW}\b"
+            rf"[\"']?{_HSPACE}*[:=]{_HSPACE}*"
+            rf"(?:\"([^\"\r\n]+)\"|'([^'\r\n]+)'|([^\s,;\"'`}}\])&]+))"
         ),
     ),
 )
 
 # Nhóm luật REDACTED: phát hiện PII -> che bằng placeholder rồi cho chạy tiếp
+# Đặt luật IP trước SĐT để địa chỉ IPv4 đứng cạnh nhau không bao giờ bị nhận nhầm thành SĐT
 REDACT_RULES: tuple[_DetectionRule, ...] = (
     _DetectionRule(
         entity_type="email",
         placeholder="[REDACTED_EMAIL]",
-        pattern=re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
-    ),
-    _DetectionRule(
-        entity_type="phone",
-        placeholder="[REDACTED_PHONE]",
         pattern=re.compile(
-            r"(?<!\d)(?:"
-            # Định dạng quốc tế Việt Nam: +84 / (+84), hỗ trợ tùy chọn (0) và nhiều kiểu phân tách
-            rf"(?:\(\+84\)|\+84)(?:[\s.-]?\(0\))?[\s.-]?(?:"
-            rf"{_VN_MOBILE_PREFIX}\d{{8}}"
-            rf"|{_VN_MOBILE_PREFIX}\d[\s.-]\d{{3}}[\s.-]\d{{4}}"
-            rf"|{_VN_MOBILE_PREFIX}\d{{2}}[\s.-]\d{{3}}[\s.-]\d{{3}}"
-            rf"|{_VN_MOBILE_PREFIX}[\s.-]\d{{4}}[\s.-]\d{{4}}"
-            r"|2\d{9}"
-            r"|2\d[\s.-]\d{4}[\s.-]\d{4}"
-            r"|2\d{2}[\s.-]\d{3}[\s.-]\d{4}"
-            r")"
-            # Định dạng E.164 Việt Nam không dấu + (11 số: 84 + đầu số 3/5/7/8/9 + 8 số)
-            rf"|84{_VN_MOBILE_PREFIX}\d{{8}}"
-            # Định dạng cố định có ngoặc mã vùng: (028) 3812 3456, (0236) 381-2345
-            r"|\(02\d\)[\s.-]?\d{4}[\s.-]?\d{4}"
-            r"|\(02\d{2}\)[\s.-]?\d{3}[\s.-]?\d{4}"
-            # Định dạng nội địa Việt Nam: di động 03/05/07/08/09 (10 số) và cố định 02x (11 số)
-            rf"|0(?:{_VN_MOBILE_PREFIX}\d{{8}}"
-            rf"|{_VN_MOBILE_PREFIX}\d[\s.-]\d{{3}}[\s.-]\d{{4}}"
-            rf"|{_VN_MOBILE_PREFIX}\d{{2}}[\s.-]\d{{3}}[\s.-]\d{{3}}"
-            rf"|{_VN_MOBILE_PREFIX}[\s.-]\d{{4}}[\s.-]\d{{4}}"
-            r"|2\d{9}"
-            r"|2\d[\s.-]\d{4}[\s.-]\d{4}"
-            r"|2\d{2}[\s.-]\d{3}[\s.-]\d{4})"
-            r")(?!\d)"
+            rf"(?<![\w._%+-])"
+            rf"{_EMAIL_LOCAL_PART}"
+            rf"{_HSPACE}*@{_HSPACE}*"
+            rf"{_EMAIL_DOMAIN}\b"
         ),
     ),
     _DetectionRule(
         entity_type="ip",
         placeholder="[REDACTED_IP]",
         pattern=re.compile(
-            rf"(?<![\dA-Za-z_])(?<!\d\.)"
-            rf"{_IPV4_OCTET}\.{_IPV4_OCTET}\.{_IPV4_OCTET}\.{_IPV4_OCTET}"
-            rf"(?!\d)(?!\.\d)"
+            rf"(?<![\dA-Za-z_])(?<!\d\.)(?:"
+            # Dạng chuẩn hoặc chỉ cách quanh dấu chấm (không ăn nhầm số rời đứng sau như "192.168.1.1 25 ms")
+            rf"{_IPV4_STRICT_OCTET}(?:{_IP_DOT}{_IPV4_STRICT_OCTET}){{3}}"
+            # Dạng cố tình tách khoảng trắng ngay trong octet (VD: 19 2 . 1 68 . 1 . 1, 1 9 2 . 1 6 8 . 0 . 1)
+            rf"|{_IPV4_SPACED_OCTET}(?:{_IP_DOT}{_IPV4_SPACED_OCTET}){{3}}"
+            rf")(?!\d)(?!{_HSPACE}*\.{_HSPACE}*\d)"
+        ),
+    ),
+    _DetectionRule(
+        entity_type="phone",
+        placeholder="[REDACTED_PHONE]",
+        pattern=re.compile(
+            r"(?<!\d)(?<!\d\.)(?:"
+            # Định dạng quốc tế Việt Nam: +84 / (+84), hỗ trợ tùy chọn (0)/0 và tách cách từng chữ số
+            rf"(?:\({_HSPACE}*\+{_PHONE_SEP}8{_PHONE_SEP}4{_HSPACE}*\)|\+{_PHONE_SEP}8{_PHONE_SEP}4)"
+            rf"(?:{_PHONE_SEP}(?:\({_HSPACE}*0{_HSPACE}*\)|0))?{_PHONE_SEP}(?:"
+            rf"{_VN_MOBILE_PREFIX}(?:{_PHONE_SEP}\d){{8}}"
+            rf"|2(?:{_PHONE_SEP}\d){{9}}"
+            r")"
+            # Định dạng E.164 Việt Nam không dấu + (11 số: 84 + đầu số 3/5/7/8/9 + 8 số)
+            rf"|8{_PHONE_SEP}4{_PHONE_SEP}{_VN_MOBILE_PREFIX}(?:{_PHONE_SEP}\d){{8}}"
+            # Định dạng có ngoặc mã vùng/đầu số: (090) 123 4567, (0918) 234 567, (028) 3812 3456, (0236) 381-2345
+            rf"|\({_HSPACE}*0{_PHONE_SEP}{_VN_MOBILE_PREFIX}{_PHONE_SEP}\d{_HSPACE}*\){_PHONE_SEP}(?:\d{_PHONE_SEP}){{6}}\d"
+            rf"|\({_HSPACE}*0{_PHONE_SEP}{_VN_MOBILE_PREFIX}(?:{_PHONE_SEP}\d){{2}}{_HSPACE}*\){_PHONE_SEP}(?:\d{_PHONE_SEP}){{5}}\d"
+            rf"|\({_HSPACE}*0{_PHONE_SEP}2{_PHONE_SEP}\d{_HSPACE}*\){_PHONE_SEP}(?:\d{_PHONE_SEP}){{7}}\d"
+            rf"|\({_HSPACE}*0{_PHONE_SEP}2(?:{_PHONE_SEP}\d){{2}}{_HSPACE}*\){_PHONE_SEP}(?:\d{_PHONE_SEP}){{6}}\d"
+            # Định dạng nội địa Việt Nam: di động 03/05/07/08/09 (10 số) và cố định 02x (11 số)
+            rf"|0{_PHONE_SEP}(?:"
+            rf"{_VN_MOBILE_PREFIX}(?:{_PHONE_SEP}\d){{8}}"
+            rf"|2(?:{_PHONE_SEP}\d){{9}}"
+            r")"
+            r")(?!\d)(?!\.\d)"
         ),
     ),
 )
@@ -181,6 +235,9 @@ def _redact_pii(
         rule_positions: list[dict[str, int]] = []
         for match in rule.pattern.finditer(text):
             start, end = match.start(), match.end()
+            # Loại bỏ đoạn cuối của chuỗi >=5 số cách bằng dấu chấm (VD: "1 . 2 . 3 . 4 . 5" hay SĐT tách dấu chấm)
+            if rule.entity_type == "ip" and _IP_CHAIN_PREFIX_PATTERN.search(text[:start]):
+                continue
             if _spans_overlap(start, end, claimed_spans):
                 continue
             claimed_spans.append((start, end))
