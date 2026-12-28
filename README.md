@@ -84,12 +84,12 @@ cp .env.example .env
 Điền API key và chọn ≥ 2 model trong `.env` (có thể dùng 2 model Gemini khác nhau chỉ với 1 `GEMINI_API_KEY`, hoặc kết hợp 1 model Gemini + 1 model Ollama local):
 ```env
 GEMINI_API_KEY=your_real_gemini_api_key
-PRIMARY_MODEL=gemini-3.8-flash
+PRIMARY_MODEL=gemini-3.1-flash-lite
 SECONDARY_MODEL=gemini-3.5-flash-lite
 MAX_INPUT_TOKENS=4000
 MAX_JSON_RETRIES=2
 ```
-Với tác vụ sinh/debug/review code, cặp đề xuất là `gemini-3.8-flash` làm model chính và `gemini-3.5-flash-lite` làm model tiết kiệm để đối chiếu. Google định hướng Gemini 3.8 Flash cho kỹ thuật phần mềm; Flash-Lite phù hợp tác vụ nhanh, chi phí thấp ([chọn model](https://aistudio.google.com/docs/choosing-a-model)). Pipeline gọi cả hai model trong mỗi lượt, không dùng model phụ như cơ chế fallback. Đây chỉ là cấu hình mẫu trong README; hãy cập nhật `.env` riêng nếu muốn áp dụng.
+Cặp model thực tế dùng để chạy benchmark nghiệm thu là `gemini-3.1-flash-lite` và `gemini-3.5-flash-lite` (cả hai đều phản hồi ổn định, tốc độ nhanh và phù hợp để đối chiếu chênh lệch latency/token giữa hai thế hệ model). Pipeline gọi cả hai model trong mỗi lượt chạy, không dùng model phụ như cơ chế fallback. Đây chỉ là cấu hình mẫu trong README; hãy cập nhật `.env` riêng nếu muốn dùng cặp model khác (hoặc kết hợp Ollama local).
 
 ### Bước 3: Chạy toàn bộ bộ kiểm thử tự động (`pytest`)
 ```bash
@@ -166,7 +166,7 @@ Mọi lượt chạy của hệ thống đều ghi tự động `AttributionInfo
 | Công cụ / Model | Mục đích sử dụng | Phần AI hỗ trợ sinh | Phần thành viên thiết kế, chỉnh sửa & kiểm chứng |
 | --- | --- | --- | --- |
 | **Antigravity / Gemini** | Hỗ trợ khởi tạo khung dự án, gợi ý cấu trúc code, viết test mẫu và tài liệu | Đề xuất khung `pipeline.py`, `report_generator.py`, CLI `main.py`, unit/E2E test boilerplate và nháp `README.md` | Nhóm tự chốt `src/contracts.py`, quy chuẩn Code Ownership, review từng PR, sửa lỗi đường dẫn `DEFAULT_LOG_PATH`, tách `skipped_before_qa` khỏi QA `Reject`, thêm cơ chế giữ lịch sử audit / `--fresh-audit`, kiểm thử 143/143 `pytest` và chạy nghiệm thu với 2 LLM thật |
-| **Gemini API (`gemini-3.8-flash`, `gemini-3.5-flash-lite`) & Ollama (`qwen3.5:4b`)** | Model mục tiêu được gọi ở Bước 5 của pipeline để sinh/review/debug code Discount Use Case | Sinh JSON chứa mã Python hàm `calculate_discount` và phần giải thích (`explanation`) | Toàn bộ đầu ra AI không được tin dùng trực tiếp: bắt buộc qua JSON Schema Validator (Bước 6) và bộ kiểm định AST + 19 ca Discount Oracle (Bước 7) trước khi gắn nhãn `Accept / Fix / Reject` |
+| **Gemini API (`gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`) & Ollama (`qwen3.5:4b`)** | Model mục tiêu được gọi ở Bước 5 của pipeline để sinh/review/debug code Discount Use Case | Sinh JSON chứa mã Python hàm `calculate_discount` và phần giải thích (`explanation`) | Toàn bộ đầu ra AI không được tin dùng trực tiếp: bắt buộc qua JSON Schema Validator (Bước 6) và bộ kiểm định AST + 19 ca Discount Oracle (Bước 7) trước khi gắn nhãn `Accept / Fix / Reject` |
 
 ---
 
