@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 120,
+      "includeFiles": "{prompts/**,schemas/**,samples/**,src/**,demo/**}",
+      "excludeFiles": "{tests/**,.venv/**,reports/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/config", "destination": "/api/index?endpoint=config" },
+    { "source": "/api/run", "destination": "/api/index?endpoint=run" },
+    { "source": "/(.*)", "destination": "/api/index?endpoint=home" }
+  ]
+}

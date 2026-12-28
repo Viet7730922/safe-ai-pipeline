@@ -1,7 +1,7 @@
 """Giao diện dòng lệnh (PowerShell ANSI TUI) phục vụ Demo trực tiếp TV1 Security & E2E Pipeline.
 
 Chỉ sử dụng thư viện chuẩn Python và mã màu ANSI (tương thích Windows PowerShell / Windows Terminal).
-Chạy trực tiếp: python demo_ui.py
+Chạy trực tiếp: python demo/cli_app.py
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
