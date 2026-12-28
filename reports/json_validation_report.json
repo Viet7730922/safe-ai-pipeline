@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-28T01:45:07.896166+00:00",
+  "generated_at": "2026-12-28T13:16:13+07:00",
   "summary": {
     "total_validated_runs": 18,
-    "valid": 18,
-    "invalid": 0,
-    "pass_rate_pct": 100.0,
-    "total_retries": 0,
+    "valid": 16,
+    "invalid": 2,
+    "pass_rate_pct": 88.89,
+    "total_retries": 1,
     "error_breakdown": {
-      "syntax": 0,
+      "syntax": 2,
       "missing_field": 0,
       "enum": 0,
       "length": 0
@@ -15,7 +15,7 @@
   },
   "entries": [
     {
-      "run_id": "97d3142a",
+      "run_id": "35edb7c0",
       "sample_id": "S01",
       "task_type": "generate",
       "model_name": "gemini-3.1-flash-lite",
@@ -27,7 +27,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "4bb902c2",
+      "run_id": "48fbb370",
       "sample_id": "S01",
       "task_type": "generate",
       "model_name": "gemini-3.5-flash-lite",
@@ -39,7 +39,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "fa28d0bc",
+      "run_id": "84a95b5b",
       "sample_id": "S02",
       "task_type": "review",
       "model_name": "gemini-3.1-flash-lite",
@@ -51,7 +51,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "254eac56",
+      "run_id": "98802684",
       "sample_id": "S02",
       "task_type": "review",
       "model_name": "gemini-3.5-flash-lite",
@@ -59,11 +59,11 @@
       "valid": true,
       "error_type": "none",
       "error_detail": "",
-      "retry_count": 0,
+      "retry_count": 1,
       "final_decision": "Accept"
     },
     {
-      "run_id": "b362a1a9",
+      "run_id": "3b33ce57",
       "sample_id": "S03",
       "task_type": "debug",
       "model_name": "gemini-3.1-flash-lite",
@@ -75,7 +75,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "a2ad4c94",
+      "run_id": "042091c3",
       "sample_id": "S03",
       "task_type": "debug",
       "model_name": "gemini-3.5-flash-lite",
@@ -87,7 +87,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "4550d6e4",
+      "run_id": "c0e4592f",
       "sample_id": "S04",
       "task_type": "review",
       "model_name": "gemini-3.1-flash-lite",
@@ -99,31 +99,31 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "4e4d5ca0",
+      "run_id": "fc1d6e29",
       "sample_id": "S04",
       "task_type": "review",
       "model_name": "gemini-3.5-flash-lite",
       "prompt_version": "v2",
-      "valid": true,
-      "error_type": "none",
-      "error_detail": "",
+      "valid": false,
+      "error_type": "syntax",
+      "error_detail": "Model error: Model HTTP 503",
       "retry_count": 0,
-      "final_decision": "Accept"
+      "final_decision": "Reject"
     },
     {
-      "run_id": "a25ff0cf",
+      "run_id": "f74c469f",
       "sample_id": "S05",
       "task_type": "debug",
       "model_name": "gemini-3.1-flash-lite",
       "prompt_version": "v2",
-      "valid": true,
-      "error_type": "none",
-      "error_detail": "",
+      "valid": false,
+      "error_type": "syntax",
+      "error_detail": "Model error: Model request timed out",
       "retry_count": 0,
-      "final_decision": "Accept"
+      "final_decision": "Reject"
     },
     {
-      "run_id": "cc515d67",
+      "run_id": "ed490080",
       "sample_id": "S05",
       "task_type": "debug",
       "model_name": "gemini-3.5-flash-lite",
@@ -135,7 +135,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "cfec98f9",
+      "run_id": "24b6b33f",
       "sample_id": "S06",
       "task_type": "debug",
       "model_name": "gemini-3.1-flash-lite",
@@ -144,10 +144,10 @@
       "error_type": "none",
       "error_detail": "",
       "retry_count": 0,
-      "final_decision": "Accept"
+      "final_decision": "Reject"
     },
     {
-      "run_id": "a8584ff1",
+      "run_id": "d65890a6",
       "sample_id": "S06",
       "task_type": "debug",
       "model_name": "gemini-3.5-flash-lite",
@@ -159,7 +159,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "76d828f5",
+      "run_id": "457e410b",
       "sample_id": "S07",
       "task_type": "review",
       "model_name": "gemini-3.1-flash-lite",
@@ -171,7 +171,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "2d29a66f",
+      "run_id": "12a3dc8c",
       "sample_id": "S07",
       "task_type": "review",
       "model_name": "gemini-3.5-flash-lite",
@@ -183,7 +183,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "85b6cc0a",
+      "run_id": "3637d138",
       "sample_id": "S01",
       "task_type": "generate",
       "model_name": "gemini-3.1-flash-lite",
@@ -195,7 +195,7 @@
       "final_decision": "Reject"
     },
     {
-      "run_id": "cdf33ea5",
+      "run_id": "2553489c",
       "sample_id": "S01",
       "task_type": "generate",
       "model_name": "gemini-3.5-flash-lite",
@@ -207,7 +207,7 @@
       "final_decision": "Reject"
     },
     {
-      "run_id": "6efbb51e",
+      "run_id": "619604cf",
       "sample_id": "S01",
       "task_type": "generate",
       "model_name": "gemini-3.1-flash-lite",
@@ -219,7 +219,7 @@
       "final_decision": "Accept"
     },
     {
-      "run_id": "ef1ebbaf",
+      "run_id": "e15364dd",
       "sample_id": "S01",
       "task_type": "generate",
       "model_name": "gemini-3.5-flash-lite",

@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -42,7 +42,7 @@ def create_audit_record(
     )
     return AuditRecord(
         run_id=str(uuid.uuid4())[:8],
-        timestamp=datetime.now(timezone.utc).isoformat(),
+        timestamp=datetime.now().astimezone().isoformat(timespec="seconds"),
         sample_id=sample_id,
         task_type=task_type,
         classification=classification,

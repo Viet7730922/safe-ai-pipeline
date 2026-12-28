@@ -1,7 +1,7 @@
 """Bước 8 (TV4): Tự động tổng hợp và xuất bộ 5 tệp evidence vào thư mục reports/."""
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime
 import json
 from pathlib import Path
 from typing import Any, Optional
@@ -57,7 +57,7 @@ def build_json_validation_report(records: list[AuditRecord]) -> dict[str, Any]:
     pass_rate = round((valid_count / total_validated) * 100, 2) if total_validated else 0.0
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "summary": {
             "total_validated_runs": total_validated,
             "valid": valid_count,
@@ -133,7 +133,7 @@ def build_qa_report(records: list[AuditRecord]) -> dict[str, Any]:
         )
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "summary": {
             "total_runs": len(entries),
             "skipped_before_qa": len(skipped_entries),
@@ -183,7 +183,7 @@ def build_model_comparison_markdown(
     lines: list[str] = [
         "# Model & Prompt Comparison Report",
         "",
-        f"- **Generated at (UTC):** `{datetime.now(timezone.utc).isoformat()}`",
+        f"- **Generated at:** `{datetime.now().astimezone().isoformat(timespec='seconds')}`",
         f"- **Execution Mode:** `{mode_label}`",
         f"- **Total Samples Processed:** `{len(main_details)}` "
         f"(safe: `{class_counts['safe']}`, redacted: `{class_counts['redacted']}`, "

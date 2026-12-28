@@ -53,7 +53,7 @@ flowchart TD
 
 | Thành viên | Vai trò & Bước Pipeline | Thư mục / File sở hữu |
 | --- | --- | --- |
-| **Gia (TV1)** | Security & Input Lead (Bước 1–2) | `src/guard/`, `src/redact/`, `samples/` (10 mock samples `S01–S10` + manifest), `tests/test_guard_redact.py` |
+| **Gia (TV1)** | Security & Input Lead (Bước 1–2) | `src/guard/`, `src/redact/`, `samples/` (10 mock samples `S01–S10` + manifest), `tests/test_guard_redact.py`, `demo_ui.py` |
 | **Trí (TV2)** | Prompt & Model Lead (Bước 3–5) | `src/prompt/`, `src/runner/`, `prompts/` (6 YAML templates `v1`/`v2`), `tests/test_prompt_runner.py` |
 | **Nam (TV3)** | Validation & QA/QC Lead (Bước 6–7) | `schemas/coding_response.schema.json`, `src/validator/`, `src/qa/`, `tests/test_validator_qa.py` |
 | **Việt (TV4)** | Tech Lead, Orchestrator & Release (Bước 8, CLI, Reports, Docs) | `main.py`, `src/contracts.py`, `src/pipeline.py`, `src/audit/`, `tests/test_pipeline_e2e.py`, `README.md`, `requirements.txt`, `.env.example`, `.gitignore` |
@@ -95,7 +95,7 @@ Cặp model thực tế dùng để chạy benchmark nghiệm thu là `gemini-3.
 ```bash
 pytest -v
 ```
-*(Toàn bộ **143 unit & E2E tests** của cả 4 thành viên chạy offline không cần API key và phải pass 100%.)*
+*(Toàn bộ **205 unit & E2E tests** của cả 4 thành viên chạy offline không cần API key và phải pass 100%, bao gồm bộ kiểm thử nâng cao cho PII/secret bị làm rối khoảng trắng ở Bước 2.)*
 
 ### Bước 4: Chạy Pipeline bằng 1 lệnh CLI duy nhất
 
@@ -131,13 +131,21 @@ Toàn bộ các tệp trong `reports/` đều do `python main.py benchmark` tự
 2. **`reports/json_validation_report.json`**: Tỷ lệ JSON hợp lệ, tổng số lần retry và thống kê đủ 4 loại lỗi (`syntax`, `missing_field`, `enum`, `length`).
 3. **`reports/qa_report.json`**: Kết quả chấm Syntax & Logic (19 ca Discount Oracle) và phân bố nhãn `Accept / Fix / Reject` cho các lượt qua QA Gate (tách riêng các lượt lỗi trước QA vào `skipped_before_qa`).
 4. **`reports/model_comparison.md`**: Bảng so sánh ≥ 2 LLM models (JSON valid rate, QA Accept/Fix/Reject, avg latency ms, avg input/output tokens), bảng so sánh prompt **Before/After (`v1` vs `v2`)** và kết quả từng mẫu.
-5. **`reports/audit_log.jsonl`**: Nhật ký truy vết đầy đủ 100% lượt chạy (JSON Lines), gồm `run_id`, `timestamp`, `sample_id`, `classification`, `stopped_early`, `model_name`, `prompt_version`, `latency_ms`, `validation`, `qa`, `final_decision` và `attribution`.
+5. **`reports/audit_log.jsonl`**: Nhật ký truy vết đầy đủ 100% lượt chạy (JSON Lines), gồm `run_id`, `timestamp` (chuẩn ISO-8601 theo múi giờ địa phương `+07:00`), `sample_id`, `classification`, `stopped_early`, `model_name`, `prompt_version`, `latency_ms`, `validation`, `qa`, `final_decision` và `attribution`.
 
 ---
 
 ## 5. Kịch bản Demo 3–5 phút (3 tình huống: Safe / Redacted / Blocked)
 
-Mỗi tình huống chạy trực tiếp bằng **1 câu lệnh CLI** (thêm `--mock` nếu demo offline không có mạng):
+Nhóm hỗ trợ **2 cách demo trực tiếp** (đều chỉ dùng 1 câu lệnh):
+
+- **Cách 1 — Demo tương tác bằng giao diện PowerShell ANSI TUI (`demo_ui.py`):**
+  ```bash
+  python demo_ui.py
+  ```
+  Menu trực quan gồm đủ 6 kịch bản: `[1] SAFE`, `[2] REDACTED` (Email/SĐT/IP), `[3] REDACTED OBFUSCATED` (PII chèn khoảng trắng), `[4] BLOCKED` (API key/Password), `[5] Tự nhập prompt & chọn task (generate/debug/review)`, `[6] Chạy nhanh Unit Test TV1`, và `[M]` chuyển nhanh LIVE / MOCK.
+
+- **Cách 2 — Demo từng tình huống bằng CLI 1 lệnh (`main.py`):** (thêm `--mock` nếu demo offline không có mạng):
 
 1. **Tình huống 1 — `safe` (`S01`):** Input sạch yêu cầu sinh hàm tính giảm giá.
    ```bash
@@ -165,7 +173,7 @@ Mọi lượt chạy của hệ thống đều ghi tự động `AttributionInfo
 
 | Công cụ / Model | Mục đích sử dụng | Phần AI hỗ trợ sinh | Phần thành viên thiết kế, chỉnh sửa & kiểm chứng |
 | --- | --- | --- | --- |
-| **Antigravity / Gemini** | Hỗ trợ khởi tạo khung dự án, gợi ý cấu trúc code, viết test mẫu và tài liệu | Đề xuất khung `pipeline.py`, `report_generator.py`, CLI `main.py`, unit/E2E test boilerplate và nháp `README.md` | Nhóm tự chốt `src/contracts.py`, quy chuẩn Code Ownership, review từng PR, sửa lỗi đường dẫn `DEFAULT_LOG_PATH`, tách `skipped_before_qa` khỏi QA `Reject`, thêm cơ chế giữ lịch sử audit / `--fresh-audit`, kiểm thử 143/143 `pytest` và chạy nghiệm thu với 2 LLM thật |
+| **Antigravity / Gemini** | Hỗ trợ khởi tạo khung dự án, gợi ý cấu trúc code, viết test mẫu và tài liệu | Đề xuất khung `pipeline.py`, `report_generator.py`, CLI `main.py`, unit/E2E test boilerplate và nháp `README.md` | Nhóm tự chốt `src/contracts.py`, quy chuẩn Code Ownership, review từng PR, sửa lỗi đường dẫn `DEFAULT_LOG_PATH`, chuẩn hóa timestamp múi giờ địa phương, tách `skipped_before_qa` khỏi QA `Reject`, thêm cơ chế giữ lịch sử audit / `--fresh-audit`, kiểm thử 205/205 `pytest` và chạy nghiệm thu với 2 LLM thật |
 | **Gemini API (`gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`) & Ollama (`qwen3.5:4b`)** | Model mục tiêu được gọi ở Bước 5 của pipeline để sinh/review/debug code Discount Use Case | Sinh JSON chứa mã Python hàm `calculate_discount` và phần giải thích (`explanation`) | Toàn bộ đầu ra AI không được tin dùng trực tiếp: bắt buộc qua JSON Schema Validator (Bước 6) và bộ kiểm định AST + 19 ca Discount Oracle (Bước 7) trước khi gắn nhãn `Accept / Fix / Reject` |
 
 ---
