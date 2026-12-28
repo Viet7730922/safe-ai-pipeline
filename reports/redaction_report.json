@@ -92,7 +92,7 @@
       "decision": "redact_and_continue",
       "should_stop": false,
       "total_replacements": 3,
-      "reason": "Đã che thông tin PII (email->[REDACTED_EMAIL] (x1), phone->[REDACTED_PHONE] (x1), ip->[REDACTED_IP] (x1)).",
+      "reason": "Đã che thông tin PII (email->[REDACTED_EMAIL] (x1), ip->[REDACTED_IP] (x1), phone->[REDACTED_PHONE] (x1)).",
       "redacted_items": [
         {
           "entity_type": "email",
@@ -100,13 +100,13 @@
           "count": 1
         },
         {
-          "entity_type": "phone",
-          "placeholder": "[REDACTED_PHONE]",
+          "entity_type": "ip",
+          "placeholder": "[REDACTED_IP]",
           "count": 1
         },
         {
-          "entity_type": "ip",
-          "placeholder": "[REDACTED_IP]",
+          "entity_type": "phone",
+          "placeholder": "[REDACTED_PHONE]",
           "count": 1
         }
       ]

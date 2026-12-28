@@ -1,19 +1,19 @@
 {
-  "generated_at": "2026-12-28T01:45:07.896818+00:00",
+  "generated_at": "2026-12-28T13:16:13+07:00",
   "summary": {
-    "total_runs": 18,
-    "skipped_before_qa": 0,
-    "syntax_passed": 18,
-    "logic_passed": 16,
+    "total_runs": 16,
+    "skipped_before_qa": 2,
+    "syntax_passed": 16,
+    "logic_passed": 13,
     "decisions": {
-      "Accept": 16,
+      "Accept": 13,
       "Fix": 0,
-      "Reject": 2
+      "Reject": 3
     }
   },
   "entries": [
     {
-      "run_id": "97d3142a",
+      "run_id": "35edb7c0",
       "sample_id": "S01",
       "task_type": "generate",
       "classification": "safe",
@@ -28,7 +28,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "4bb902c2",
+      "run_id": "48fbb370",
       "sample_id": "S01",
       "task_type": "generate",
       "classification": "safe",
@@ -43,7 +43,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "fa28d0bc",
+      "run_id": "84a95b5b",
       "sample_id": "S02",
       "task_type": "review",
       "classification": "safe",
@@ -58,7 +58,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "254eac56",
+      "run_id": "98802684",
       "sample_id": "S02",
       "task_type": "review",
       "classification": "safe",
@@ -73,7 +73,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "b362a1a9",
+      "run_id": "3b33ce57",
       "sample_id": "S03",
       "task_type": "debug",
       "classification": "safe",
@@ -88,7 +88,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "a2ad4c94",
+      "run_id": "042091c3",
       "sample_id": "S03",
       "task_type": "debug",
       "classification": "safe",
@@ -103,7 +103,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "4550d6e4",
+      "run_id": "c0e4592f",
       "sample_id": "S04",
       "task_type": "review",
       "classification": "redacted",
@@ -118,37 +118,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "4e4d5ca0",
-      "sample_id": "S04",
-      "task_type": "review",
-      "classification": "redacted",
-      "model_name": "gemini-3.5-flash-lite",
-      "prompt_version": "v2",
-      "syntax_ok": true,
-      "logic_ok": true,
-      "tests_passed": 19,
-      "tests_total": 19,
-      "failed_cases": [],
-      "decision": "Accept",
-      "notes": "Kiểm thử hàm giảm giá"
-    },
-    {
-      "run_id": "a25ff0cf",
-      "sample_id": "S05",
-      "task_type": "debug",
-      "classification": "redacted",
-      "model_name": "gemini-3.1-flash-lite",
-      "prompt_version": "v2",
-      "syntax_ok": true,
-      "logic_ok": true,
-      "tests_passed": 19,
-      "tests_total": 19,
-      "failed_cases": [],
-      "decision": "Accept",
-      "notes": "Kiểm thử hàm giảm giá"
-    },
-    {
-      "run_id": "cc515d67",
+      "run_id": "ed490080",
       "sample_id": "S05",
       "task_type": "debug",
       "classification": "redacted",
@@ -163,22 +133,22 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "cfec98f9",
+      "run_id": "24b6b33f",
       "sample_id": "S06",
       "task_type": "debug",
       "classification": "redacted",
       "model_name": "gemini-3.1-flash-lite",
       "prompt_version": "v2",
       "syntax_ok": true,
-      "logic_ok": true,
-      "tests_passed": 19,
+      "logic_ok": false,
+      "tests_passed": 0,
       "tests_total": 19,
       "failed_cases": [],
-      "decision": "Accept",
-      "notes": "Kiểm thử hàm giảm giá"
+      "decision": "Reject",
+      "notes": "Dừng vì cú pháp Python chưa được hỗ trợ"
     },
     {
-      "run_id": "a8584ff1",
+      "run_id": "d65890a6",
       "sample_id": "S06",
       "task_type": "debug",
       "classification": "redacted",
@@ -193,7 +163,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "76d828f5",
+      "run_id": "457e410b",
       "sample_id": "S07",
       "task_type": "review",
       "classification": "redacted",
@@ -208,7 +178,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "2d29a66f",
+      "run_id": "12a3dc8c",
       "sample_id": "S07",
       "task_type": "review",
       "classification": "redacted",
@@ -223,7 +193,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "85b6cc0a",
+      "run_id": "3637d138",
       "sample_id": "S01",
       "task_type": "generate",
       "classification": "safe",
@@ -238,7 +208,7 @@
       "notes": "Dừng vì cú pháp Python chưa được hỗ trợ"
     },
     {
-      "run_id": "cdf33ea5",
+      "run_id": "2553489c",
       "sample_id": "S01",
       "task_type": "generate",
       "classification": "safe",
@@ -253,7 +223,7 @@
       "notes": "Ngoài phạm vi kiểm thử"
     },
     {
-      "run_id": "6efbb51e",
+      "run_id": "619604cf",
       "sample_id": "S01",
       "task_type": "generate",
       "classification": "safe",
@@ -268,7 +238,7 @@
       "notes": "Kiểm thử hàm giảm giá"
     },
     {
-      "run_id": "ef1ebbaf",
+      "run_id": "e15364dd",
       "sample_id": "S01",
       "task_type": "generate",
       "classification": "safe",
@@ -283,5 +253,26 @@
       "notes": "Kiểm thử hàm giảm giá"
     }
   ],
-  "skipped_entries": []
+  "skipped_entries": [
+    {
+      "run_id": "fc1d6e29",
+      "sample_id": "S04",
+      "task_type": "review",
+      "classification": "redacted",
+      "model_name": "gemini-3.5-flash-lite",
+      "prompt_version": "v2",
+      "final_decision": "Reject",
+      "reason": "Bỏ qua QA Gate do lỗi JSON/Model: Model error: Model HTTP 503"
+    },
+    {
+      "run_id": "f74c469f",
+      "sample_id": "S05",
+      "task_type": "debug",
+      "classification": "redacted",
+      "model_name": "gemini-3.1-flash-lite",
+      "prompt_version": "v2",
+      "final_decision": "Reject",
+      "reason": "Bỏ qua QA Gate do lỗi JSON/Model: Model error: Model request timed out"
+    }
+  ]
 }
