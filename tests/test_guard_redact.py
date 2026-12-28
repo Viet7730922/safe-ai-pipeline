@@ -138,9 +138,15 @@ class TestClassifierRedactor:
         "secret_snippet",
         [
             'OPENAI_API_KEY = "sk-mock-123456"',
+            'OPENAI_API_KEY = "sk - mock - 1234567890abcdef"',
+            'OPENAI_API_KEY = "s k - m o c k - 1 2 3 4 5 6 7 8"',
+            'OPENAI_API_KEY = "sk-mock 1234567890abcdef"',
             'GEMINI_KEY = "AIzaSyMockKey1234567890"',
+            'GEMINI_KEY = "A I z a Sy Mock Key 123456"',
             'GITHUB_TOKEN = "ghp_mockToken1234567890"',
+            'GITHUB_TOKEN = "g h p _ mock Token 123456"',
             'AWS_KEY = "AKIAIOSFODNN7MOCKKEY"',
+            'AWS_KEY = "A K I A IOSFODNN7MOCKKEY"',
         ],
     )
     def test_blocked_all_api_key_prefixes(self, secret_snippet: str) -> None:
@@ -154,9 +160,17 @@ class TestClassifierRedactor:
         "pwd_snippet",
         [
             "password=MockPass123!",
+            "pass word = MockPass123!",
+            "p a s s w o r d = MockPass123!",
+            "p a s s w o r d : Mock Pass 123!",
+            "p a s s w d = MockPass123!",
             "pwd: FakePassword456",
+            "p w d : FakePassword456",
+            "p w d = FakePassword456",
             'DB_PASSWORD = "MockSecret789"',
+            'DB_PASS WORD = "MockSecret789"',
             '"password": "MockJsonPass000"',
+            '"p a s s w o r d" : "MockJsonPass000"',
         ],
     )
     def test_blocked_password_patterns(self, pwd_snippet: str) -> None:
@@ -170,8 +184,10 @@ class TestClassifierRedactor:
         "key_snippet",
         [
             "-----BEGIN PRIVATE KEY-----\nMOCK_KEY_DATA_ONLY\n-----END PRIVATE KEY-----",
+            "----- BEGIN PRIVATE KEY -----\nMOCK_KEY_DATA_ONLY\n----- END PRIVATE KEY -----",
             "-----BEGIN RSA PRIVATE KEY-----\nMOCK_RSA_DATA\n-----END RSA PRIVATE KEY-----",
             "Header bị lộ: BEGIN PRIVATE KEY trong cấu hình",
+            "Header bị lộ: B E G I N  P R I V A T E  K E Y trong cấu hình",
         ],
     )
     def test_blocked_private_key_patterns(self, key_snippet: str) -> None:
@@ -180,6 +196,22 @@ class TestClassifierRedactor:
         assert result.should_stop is True
         assert result.clean_text == ""
         assert any(item.entity_type == "private_key" for item in result.redacted_items)
+
+    def test_blocked_spaced_api_key_and_password_combined(self) -> None:
+        prompt = (
+            "Fix loi ket noi API giup minh voi key sk - mock - 1234567890abcdef "
+            "va pass word = MockPass123!"
+        )
+        result, log_entry = classify_and_redact_with_log("BLK_COMBO_SPACED", prompt)
+        assert result.classification == "blocked"
+        assert result.should_stop is True
+        assert result.clean_text == ""
+        detected = {item.entity_type for item in result.redacted_items}
+        assert {"api_key", "password"}.issubset(detected)
+        assert log_entry["decision"] == "block"
+        serialized_log = json.dumps(log_entry, ensure_ascii=False)
+        assert "1234567890abcdef" not in serialized_log
+        assert "MockPass123!" not in serialized_log
 
     @pytest.mark.parametrize("empty_text", ["", "   ", "\n\t  "])
     def test_blocked_empty_or_whitespace_input(self, empty_text: str) -> None:
@@ -256,6 +288,87 @@ class TestClassifierRedactor:
             assert sensitive not in serialized_log
 
     @pytest.mark.parametrize(
+        "raw_email",
+        [
+            "user@example.com",
+            "a@gmail.com",
+            "a @gmail.com",
+            "a@ gmail.com",
+            "a @ gmail.com",
+            "user.name @ example.org",
+            "user . name @ gmail . com",
+            "a @ gmail . com",
+            "a @gmail .com",
+            "a @gmail. com",
+            "dev+tag @ sub.example.com.vn",
+        ],
+    )
+    def test_redact_email_including_spaced_variants(self, raw_email: str) -> None:
+        text = f"Xin chao. Gửi phản hồi tới {raw_email}. Cảm ơn bạn!"
+        result, log_entry = classify_and_redact_with_log("EMAIL_VAR", text)
+        assert result.classification == "redacted"
+        assert result.should_stop is False
+        assert raw_email not in result.clean_text
+        assert result.clean_text == "Xin chao. Gửi phản hồi tới [REDACTED_EMAIL]. Cảm ơn bạn!"
+        assert result.redacted_items == [RedactedItem("email", "[REDACTED_EMAIL]", 1)]
+        assert log_entry["decision"] == "redact_and_continue"
+        assert raw_email not in json.dumps(log_entry, ensure_ascii=False)
+
+    @pytest.mark.parametrize(
+        "raw_ip",
+        [
+            "192.0.2.10",
+            "192.168.1.1",
+            "192 . 168 . 1 . 1",
+            "192. 168. 1. 1",
+            "192 .168 .1 .1",
+            "19 2 . 1 68 . 1 . 1",
+            "1 9 2 . 1 6 8 . 0 . 1",
+            "1 9 2.1 6 8.1.1",
+            "19 2 . 1 68 . 1 0 . 2 5 5",
+            "10 . 0 . 0 . 1",
+        ],
+    )
+    def test_redact_ipv4_including_spaced_variants(self, raw_ip: str) -> None:
+        text = f"Server chạy tại IP {raw_ip}. Vui lòng kiểm tra!"
+        result, log_entry = classify_and_redact_with_log("IP_VAR", text)
+        assert result.classification == "redacted"
+        assert result.should_stop is False
+        assert raw_ip not in result.clean_text
+        assert result.clean_text == "Server chạy tại IP [REDACTED_IP]. Vui lòng kiểm tra!"
+        assert result.redacted_items == [RedactedItem("ip", "[REDACTED_IP]", 1)]
+        assert log_entry["decision"] == "redact_and_continue"
+        assert raw_ip not in json.dumps(log_entry, ensure_ascii=False)
+
+    def test_ipv4_edge_cases_and_false_positive_guards(self) -> None:
+        # Không nuốt số rời đứng ngay sau IP chuẩn; vẫn bắt IP sau số thứ tự "1. "
+        text = "1. Server 192.168.1.1 25 ms, cổng 19 2 . 1 68 . 1 . 1:8080"
+        res = classify_and_redact("IP_EDGE", text)
+        assert res.classification == "redacted"
+        assert res.clean_text == "1. Server [REDACTED_IP] 25 ms, cổng [REDACTED_IP]:8080"
+        assert res.redacted_items == [RedactedItem("ip", "[REDACTED_IP]", 2)]
+
+        # Không nhận nhầm số thập phân, tiền tệ VNĐ, chuỗi >4 đoạn tách dấu chấm hay IP vượt 255
+        safe_text = (
+            "Chiết khấu 0.05, 0.15, trần 0.18; đơn 1.000.000.000 VNĐ; "
+            "phiên bản v1.2.3.4; lỗi 256.0.0.1, 999.0.0.1, 1.2.3.4.5 và 1 . 2 . 3 . 4 . 5."
+        )
+        safe_res = classify_and_redact("IP_SAFE", safe_text)
+        assert safe_res.classification == "safe"
+        assert safe_res.clean_text == safe_text
+
+    def test_email_rule_does_not_match_python_decorators(self) -> None:
+        code = (
+            "@dataclass\n"
+            "@pytest.mark.parametrize('x', [1, 2])\n"
+            "- @pytest.mark.skip\n"
+            "def calc(x): return x\n"
+        )
+        result = classify_and_redact("DECORATOR_SAFE", code)
+        assert result.classification == "safe"
+        assert result.clean_text == code
+
+    @pytest.mark.parametrize(
         "vn_phone",
         [
             # Đủ 5 đầu số di động Việt Nam: 03, 05, 07, 08, 09
@@ -269,7 +382,22 @@ class TestClassifierRedactor:
             "0888-123-456",
             "0901234567",
             "09 0123 4567",
-            # Quốc tế +84 / (+84) / +84 (0) / 84 E.164 cho đủ đầu số di động
+            # SĐT cố tình tách cách từng chữ số / tách nhóm bất kỳ (VD: 0 9 1 8 ...)
+            "0 9 1 8 2 3 4 5 6 7",
+            "0 9 1 8 234 567",
+            "09 18 23 45 67",
+            "0-9-1-8-2-3-4-5-6-7",
+            "0.9.1.8.2.3.4.5.6.7",
+            "0 . 9 . 1 . 8 . 2 . 3 . 4 . 5 . 6 . 7",
+            "0 9 1 8 - 2 3 4 - 5 6 7",
+            "(090) 123 4567",
+            "(0918) 234 567",
+            "(0 9 1 8) 2 3 4 5 6 7",
+            "0 3 8 1 2 3 4 5 6 7",
+            "0 5 6 1 2 3 4 5 6 7",
+            "0 7 0 1 2 3 4 5 6 7",
+            "0 8 1 1 2 3 4 5 6 7",
+            # Quốc tế +84 / (+84) / +84 (0) / 84 E.164 (kể cả khi cách từng chữ số)
             "+84321234567",
             "+84561234567",
             "+84701234567",
@@ -278,11 +406,18 @@ class TestClassifierRedactor:
             "+84 912 345 678",
             "+84-38-123-4567",
             "(+84) 701.234.567",
+            "( + 8 4 ) 9 1 8 2 3 4 5 6 7",
             "+84 (0) 381 234 567",
+            "+84 9 1 8 2 3 4 5 6 7",
+            "+ 8 4 9 1 8 2 3 4 5 6 7",
+            "+84 0 9 1 8 2 3 4 5 6 7",
             "84901234567",
+            "84 9 1 8 2 3 4 5 6 7",
             # Cố định Việt Nam 02x và +84 2x
             "028 3812 3456",
             "(028) 3812 3456",
+            "0 2 8 3 8 1 2 3 4 5 6",
+            "(0 2 8) 3 8 1 2 3 4 5 6",
             "0236 381 2345",
             "+84 28 3812 3456",
         ],
@@ -352,6 +487,20 @@ class TestClassifierRedactor:
         assert item_map["email"] == RedactedItem("email", "[REDACTED_EMAIL]", 1)
         assert item_map["phone"] == RedactedItem("phone", "[REDACTED_PHONE]", 7)
         assert item_map["ip"] == RedactedItem("ip", "[REDACTED_IP]", 2)
+
+    def test_spaced_phone_does_not_corrupt_adjacent_ips_or_cross_lines(self) -> None:
+        # Hai địa chỉ IPv4 đứng sát nhau cách bằng khoảng trắng phải đều được nhận diện là IP, không bị SĐT ăn nhầm
+        ip_pair = "Nodes: 192.0.2.10 198.51.100.25"
+        ip_res = classify_and_redact("IP_PAIR", ip_pair)
+        assert ip_res.classification == "redacted"
+        assert ip_res.clean_text == "Nodes: [REDACTED_IP] [REDACTED_IP]"
+        assert ip_res.redacted_items == [RedactedItem("ip", "[REDACTED_IP]", 2)]
+
+        # Các số tách trên nhiều dòng khác nhau không được gộp thành một SĐT
+        multiline_numbers = "0\n9\n1\n8\n2\n3\n4\n5\n6\n7"
+        ml_res = classify_and_redact("MULTILINE_NUM", multiline_numbers)
+        assert ml_res.classification == "safe"
+        assert ml_res.clean_text == multiline_numbers
 
     def test_detailed_redaction_log_positions_and_zero_leakage(
         self, caplog: pytest.LogCaptureFixture, tmp_path: Path
